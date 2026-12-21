@@ -14,10 +14,12 @@ class Engine:
         task = parse_task(raw)
         task_id = task.get("task", {}).get("id") or str(uuid.uuid4())
         self.store.create_task(task_id, task["task"]["goal"])
+        self.store.task_status(task_id, "running")
         approvals = approvals or set()
         completed, results = {}, []
         for action in task["actions"]:
             aid = action["id"]
+            self.store.action_status(task_id, aid, "running", {"type": action["type"]})
             if any(dep not in completed or completed[dep]["status"] != "succeeded"
                    for dep in action.get("depends_on", [])):
                 item = {"id": aid, "status": "blocked",
