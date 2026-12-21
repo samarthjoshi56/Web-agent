@@ -35,19 +35,30 @@ class Store:
 
     def create_task(self, task_id, goal):
         with self.connect() as db:
-            db.execute("INSERT OR REPLACE INTO tasks(id,goal,status) VALUES(?,?,?)",
-                       (task_id, goal, "queued"))
+            db.execute(
+                """INSERT INTO tasks(id,goal,status) VALUES(?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET goal=excluded.goal""",
+                (task_id, goal, "queued"),
+            )
 
     def task_status(self, task_id, status, result=None):
         with self.connect() as db:
-            db.execute("UPDATE tasks SET status=?,result_json=? WHERE id=?",
-                       (status, json.dumps(result) if result is not None else None, task_id))
+            if result is None:
+                db.execute("UPDATE tasks SET status=? WHERE id=?", (status, task_id))
+            else:
+                db.execute(
+                    "UPDATE tasks SET status=?,result_json=? WHERE id=?",
+                    (status, json.dumps(result), task_id),
+                )
 
     def action_status(self, task_id, action_id, status, result=None):
         with self.connect() as db:
-            db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?)",
-                       (task_id, action_id, status,
-                        json.dumps(result) if result is not None else None))
+            db.execute(
+                """INSERT INTO actions(task_id,action_id,status,result_json) VALUES(?,?,?,?)
+                   ON CONFLICT(task_id,action_id) DO UPDATE SET
+                   status=excluded.status,result_json=excluded.result_json""",
+                (task_id, action_id, status, json.dumps(result) if result is not None else None),
+            )
 
     def list_tasks(self):
         with self.connect() as db:
@@ -66,7 +77,9 @@ class Store:
 
     def get_actions(self, task_id):
         with self.connect() as db:
-            rows = db.execute("SELECT * FROM actions WHERE task_id=? ORDER BY rowid", (task_id,)).fetchall()
+            rows = db.execute(
+                "SELECT * FROM actions WHERE task_id=? ORDER BY rowid", (task_id,)
+            ).fetchall()
         result = []
         for row in rows:
             item = dict(row)
