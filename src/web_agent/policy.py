@@ -24,10 +24,9 @@ def classify(action: dict[str, Any]) -> tuple[str, str]:
     if kind == "run_command":
         argv = args.get("argv")
         if not isinstance(argv, list) or not argv or not all(
-            isinstance(x, str) and x and "\\x00" not in x for x in argv
+            isinstance(x, str) and x and "\x00" not in x for x in argv
         ):
             return DENY, "Commands require a non-empty argv string array without NUL bytes."
-        executable = argv[0]
         if argv in (["git", "status"], ["git", "diff"], ["git", "branch"],
                     ["git", "branch", "--list"]):
             return AUTO, "Restricted read-only Git command."
