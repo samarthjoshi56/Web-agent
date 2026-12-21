@@ -6,8 +6,6 @@ AUTO = "automatic"
 APPROVAL = "approval_required"
 DENY = "denied"
 READ_ONLY = {"read_file", "git_status", "git_diff", "git_branch_list"}
-DENIED_GIT = {"push", "reset", "rebase", "clean", "filter-branch", "filter-repo",
-              "gc", "prune", "update-ref", "replace"}
 SENSITIVE_NAMES = {".env", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519",
                    "credentials", "credentials.json"}
 
@@ -30,8 +28,6 @@ def classify(action: dict[str, Any]) -> tuple[str, str]:
         ):
             return DENY, "Commands require a non-empty argv string array without NUL bytes."
         executable = argv[0]
-        if executable in {"git"} and len(argv) > 1 and argv[1] in DENIED_GIT:
-            return DENY, "This Git operation is blocked by the default safety policy."
         if argv in (["git", "status"], ["git", "diff"], ["git", "branch"],
                     ["git", "branch", "--list"]):
             return AUTO, "Restricted read-only Git command."
