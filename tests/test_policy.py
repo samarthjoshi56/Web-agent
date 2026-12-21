@@ -42,4 +42,4 @@ def test_shell_operator_is_passed_as_literal_argument_and_requires_approval():
 
 
 def test_nul_byte_is_denied():
-    assert classify({"type": "run_command", "args": {"argv": ["python3", "\\x00"]}})[0] == DENY
+    assert classify({"type": "run_command", "args": {"argv": ["python3", "\x00"]}})[0] == DENY
