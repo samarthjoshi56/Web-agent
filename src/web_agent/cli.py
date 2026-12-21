@@ -25,6 +25,7 @@ def run(plan_file: Path, workspace: Path = typer.Option(Path.cwd(), "--workspace
     try:
         result = engine.submit(plan_file.read_text(encoding="utf-8"))
         typer.echo(json.dumps(result, indent=2))
+        approval_failed = False
         for action in result["actions"]:
             if action["status"] == "approval_required":
                 typer.echo("Approval required for this exact action:")
@@ -32,9 +33,12 @@ def run(plan_file: Path, workspace: Path = typer.Option(Path.cwd(), "--workspace
                 if typer.confirm("Execute this action?", default=False):
                     approved = engine.approve(action["approval_token"])
                     typer.echo(json.dumps(approved, indent=2))
+                    approval_failed |= approved["status"] != "succeeded"
                 else:
                     typer.echo("Action not approved.")
-        if result["status"] not in {"completed"}:
+                    approval_failed = True
+        blocked = any(a["status"] in {"blocked", "failed", "denied"} for a in result["actions"])
+        if approval_failed or blocked:
             raise typer.Exit(1)
     except (OSError, ValueError) as exc:
         typer.echo(str(exc), err=True)
