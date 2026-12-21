@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+
 class ExecutionError(RuntimeError):
     pass
 
@@ -13,6 +14,7 @@ def redact(text: str) -> str:
     text = re.sub(r"(?i)authorization:\s*bearer\s+\S+", "Authorization: Bearer [REDACTED]", text)
     text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*\S+", "[REDACTED]", text)
     return re.sub(r"\bsk-[A-Za-z0-9_-]{16,}\b", "[REDACTED]", text)
+
 
 def sensitive_file(path: Path) -> bool:
     name = path.name.lower()
@@ -34,47 +36,62 @@ class Executor:
     def path(self, value):
         if not isinstance(value, str) or not value:
             raise ExecutionError("A relative path is required.")
-        p = (self.workspace / value).resolve()
-        if p != self.workspace and self.workspace not in p.parents:
+        candidate = Path(value).expanduser()
+        if not candidate.is_absolute():
+            candidate = self.workspace / candidate
+        try:
+            relative = candidate.relative_to(self.workspace)
+        except ValueError as exc:
+            raise ExecutionError("Path escapes workspace.") from exc
+        if ".." in relative.parts:
+            raise ExecutionError("Parent-directory traversal is not accepted.")
+        cursor = self.workspace
+        for part in relative.parts:
+            if part in {"", "."}:
+                continue
+            cursor = cursor / part
+            if cursor.is_symlink():
+                raise ExecutionError("Symlink paths are not accepted.")
+        resolved = candidate.resolve()
+        if resolved != self.workspace and self.workspace not in resolved.parents:
             raise ExecutionError("Path escapes workspace.")
-        relative = p.relative_to(self.workspace)
-        if ".git" in relative.parts or ".hg" in relative.parts or ".svn" in relative.parts:
+        if {".git", ".hg", ".svn"}.intersection(relative.parts):
             raise ExecutionError("Direct access to version-control metadata is blocked.")
-        return p
+        return resolved
 
     def run(self, action: dict[str, Any]):
         kind, args = action["type"], action.get("args", {})
         if kind == "read_file":
-            p = self.path(args.get("path"))
-            if sensitive_file(p):
+            path = self.path(args.get("path"))
+            if sensitive_file(path):
                 raise ExecutionError("Reading credential and private-key files is blocked.")
-            if not p.is_file():
+            if not path.is_file():
                 raise ExecutionError("File not found.")
-            content = p.read_text(encoding="utf-8")[:self.output_limit]
-            return {"path": str(p), "content": redact(content)}
+            content = path.read_text(encoding="utf-8")[:self.output_limit]
+            return {"path": str(path), "content": redact(content)}
         if kind == "write_file":
-            p = self.path(args.get("path"))
+            path = self.path(args.get("path"))
             content = args.get("content")
             if not isinstance(content, str):
                 raise ExecutionError("content must be a string.")
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
-            return {"path": str(p), "bytes_written": len(content.encode())}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            return {"path": str(path), "bytes_written": len(content.encode())}
         if kind == "create_directory":
-            p = self.path(args.get("path"))
-            p.mkdir(parents=True, exist_ok=True)
-            return {"path": str(p)}
+            path = self.path(args.get("path"))
+            path.mkdir(parents=True, exist_ok=True)
+            return {"path": str(path)}
         if kind in {"move_path", "delete_path"}:
-            p = self.path(args.get("path"))
-            if not p.exists():
+            path = self.path(args.get("path"))
+            if not path.exists():
                 raise ExecutionError("Path does not exist.")
             if kind == "delete_path":
-                shutil.rmtree(p) if p.is_dir() else p.unlink()
-                return {"deleted": str(p)}
-            dest = self.path(args.get("destination"))
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(p), str(dest))
-            return {"moved": str(p), "destination": str(dest)}
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
+                return {"deleted": str(path)}
+            destination = self.path(args.get("destination"))
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(path), str(destination))
+            return {"moved": str(path), "destination": str(destination)}
         if kind == "run_command":
             argv = args.get("argv")
             if not isinstance(argv, list) or not argv or not all(isinstance(x, str) for x in argv):
