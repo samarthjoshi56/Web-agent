@@ -1,10 +1,13 @@
-import json, os
+import json
+import os
+import uuid
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from .engine import Engine
 from .provider import ProviderNotConfigured, plan
+from .protocol import parse_task
 from .store import Store
 
 DATA = Path(os.getenv("WEB_AGENT_DATA_DIR", Path.home() / ".web-agent"))
@@ -38,10 +41,25 @@ def tasks():
     return store.list_tasks()
 
 
+@app.get("/api/tasks/{task_id}")
+def task_detail(task_id: str):
+    task = store.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return {"task": task, "actions": store.get_actions(task_id)}
+
+
 @app.post("/api/execute")
-def execute(req: TaskRequest):
+def execute(req: TaskRequest, background_tasks: BackgroundTasks):
     try:
-        return engine.submit(json.loads(req.plan) if isinstance(req.plan, str) else req.plan)
+        raw = json.loads(req.plan) if isinstance(req.plan, str) else req.plan
+        task = parse_task(raw)
+        task_id = task.get("task", {}).get("id")
+        if not task_id or store.get_task(task_id):
+            task_id = str(uuid.uuid4())
+        task["task"]["id"] = task_id
+        background_tasks.add_task(engine.submit, task)
+        return {"task_id": task_id, "status": "queued"}
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
