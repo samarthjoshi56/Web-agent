@@ -6,11 +6,13 @@ The core runtime does not require a local model or an AI API key. An optional Op
 
 ## Implemented
 
-- Python package and CLI.
-- Local web dashboard with task chat/handoff, JSON plan editor, execution output, workspace display, and recent task list.
-- Versioned JSON protocol 1.0 and dependency-cycle validation.
-- Sequential executor for workspace files, terminal commands, and selected Git operations.
-- Policy classification: automatic, exact approval required, or denied.
+- Python 3.11+ package and CLI.
+- Local dashboard with chat/planner handoff, JSON paste and file import, approval prompts, live per-action status, execution results, and task history.
+- Copy-ready prompts and execution-result handoff to an external AI.
+- Versioned JSON protocol 1.0 with argument and dependency validation.
+- Sequential filesystem, argv-only terminal, and selected Git executors.
+- Automatic, exact-approval, and denied policy outcomes.
+- Workspace boundary checks, Git metadata protection, credential-file read blocks, and heuristic output redaction.
 - SQLite task/action journal.
 - Optional OpenAI-compatible planner adapter.
 - Pytest suite and GitHub Actions CI workflow.
@@ -40,16 +42,16 @@ To run a JSON plan from the CLI:
 web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace
 ```
 
-Example: [examples/hello-world.json](examples/hello-world.json).
+Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
 
 ## AI feedback cycle
 
 1. Enter the coding goal in the dashboard.
-2. If a planner provider is configured, the dashboard requests a JSON plan. Otherwise, use the displayed handoff instructions with ChatGPT or another AI.
-3. Paste the JSON plan into the Action Plan panel and execute it.
-4. Web-agent returns each action's status, stdout, stderr, exit code, or error as JSON.
-5. Send the complete result to the AI. Ask it to continue from failed or blocked actions and not repeat completed side effects.
-6. Paste and execute the next plan.
+2. If a planner provider is configured, the dashboard requests a JSON plan. Otherwise, copy the generated prompt to ChatGPT or another AI.
+3. Paste the AI's JSON plan or import its JSON file.
+4. Web-agent executes eligible actions and displays per-action progress.
+5. Review the result JSON. Send it to the configured planner or copy the follow-up prompt to the external AI.
+6. Submit the next plan. Completed side effects must not be repeated.
 
 Optional provider variables:
 
@@ -57,30 +59,26 @@ Optional provider variables:
 - `WEB_AGENT_MODEL`: model identifier.
 - `WEB_AGENT_MODEL_API_KEY`: optional API key.
 
-The dashboard does not automate consumer AI websites. Provider support uses a documented HTTP API format.
+The dashboard does not automate consumer AI websites. Provider support uses a documented HTTP API format. ChatGPT subscriptions do not automatically provide API access.
 
 ## Protocol
 
-Each plan is a JSON object with:
-
-- `protocol_version`: `1.0`.
-- `task.goal`: non-empty task description.
-- `actions`: ordered action list. Each action has a unique `id`, registered `type`, object `args`, and optional `depends_on` list.
+Each plan is a JSON object with `protocol_version: "1.0"`, a non-empty `task.goal`, and an ordered `actions` array. Each action has a unique `id`, registered `type`, object `args`, and optional `depends_on` list.
 
 Supported action types: `read_file`, `write_file`, `create_directory`, `move_path`, `delete_path`, `run_command`, `git_status`, `git_diff`, `git_branch_list`, `git_branch_create`, `git_add`, and `git_commit`.
 
-Terminal commands require an argv array. Shell strings are not accepted. The initial command allowlist is intentionally narrow.
+Terminal commands require an argv array. Shell strings are not accepted. Program execution requires approval.
 
 ## Security and limitations
 
 - File paths are resolved and checked against the selected workspace.
-- Subprocesses run with `shell=False` and a restricted environment.
-- Only registered action types execute.
-- Destructive file operations and Git mutations require exact action approval.
-- Unknown executables are denied.
-- Output is bounded.
-- The server is designed for one trusted local user. Do not expose it to a network.
-- This is an initial implementation. Review code and test it in a disposable workspace before using important files. It is not yet a hardened production security boundary.
+- Direct access to Git metadata and common credential/private-key files is blocked.
+- Subprocesses use `shell=False` and a restricted environment.
+- Command output is bounded and common secret patterns are redacted.
+- Destructive file operations, overwrites, Git mutations, and program execution require exact approval.
+- The dashboard is a single-user local interface. It has no authentication and must not be exposed to a network.
+- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Approval state is in memory. There is no rollback or crash recovery.
+- The AI feedback loop is explicit and user-mediated. It does not run unbounded autonomous iterations.
 
 ## Development
 
@@ -90,4 +88,4 @@ ruff check src tests
 pytest
 ```
 
-The current implementation is on branch `docs/phase-0-architecture`. Review the branch before merging it into `main`.
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The implementation is on branch `docs/phase-0-architecture`; review the pull request before merging into `main`.
