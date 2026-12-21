@@ -14,7 +14,7 @@ The core runtime does not require a local model or an AI API key. An optional Op
 - Automatic, exact-approval, and denied policy outcomes.
 - Workspace boundary checks, Git metadata protection, credential-file read blocks, and heuristic output redaction.
 - SQLite task/action journal.
-- Optional OpenAI-compatible planner adapter.
+- Optional OpenAI-compatible planner adapter with autonomous plan/execute/feedback mode.\n- Direct CLI autonomous mode with approval prompts for terminal commands and other risky actions.
 - Pytest suite and GitHub Actions CI workflow.
 
 ## macOS setup
@@ -81,7 +81,7 @@ Each plan is a JSON object with `protocol_version: "1.0"`, a non-empty `task.goa
 
 Supported action types: `read_file`, `write_file`, `create_directory`, `move_path`, `delete_path`, `run_command`, `git_status`, `git_diff`, `git_branch_list`, `git_branch_create`, `git_add`, and `git_commit`.
 
-Terminal commands require an argv array. Shell strings are not accepted. Program execution requires approval.
+Terminal commands can use any installed executable, including absolute executable paths. Commands use argv arrays and run with shell execution disabled. All terminal commands require approval for the exact command before execution. The agent can therefore use project-specific tools and command-line programs without a fixed executable allowlist.
 
 ## Security and limitations
 
@@ -89,10 +89,10 @@ Terminal commands require an argv array. Shell strings are not accepted. Program
 - Direct access to Git metadata and common credential/private-key files is blocked.
 - Subprocesses use `shell=False` and a restricted environment.
 - Command output is bounded and common secret patterns are redacted.
-- Destructive file operations, overwrites, Git mutations, and program execution require exact approval.
+- Destructive file operations, overwrites, Git mutations, and all terminal commands require exact approval.
 - The dashboard is a single-user local interface. It has no authentication and must not be exposed to a network.
 - This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Approval state is in memory. There is no rollback or crash recovery.
-- The AI feedback loop is explicit and user-mediated. It does not run unbounded autonomous iterations.
+- Autonomous runs have a configurable iteration limit. Active run state and pending approvals are still held in memory; a server restart interrupts them.
 
 ## Development
 
