@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -19,10 +20,18 @@ class Store:
             );
             """)
 
+    @contextmanager
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     def create_task(self, task_id, goal):
         with self.connect() as db:
@@ -51,7 +60,8 @@ class Store:
         if row is None:
             return None
         task = dict(row)
-        task["result"] = json.loads(task.pop("result_json")) if task.get("result_json") else None
+        result_json = task.pop("result_json", None)
+        task["result"] = json.loads(result_json) if result_json else None
         return task
 
     def get_actions(self, task_id):
@@ -60,6 +70,7 @@ class Store:
         result = []
         for row in rows:
             item = dict(row)
-            item["result"] = json.loads(item.pop("result_json")) if item.get("result_json") else None
+            result_json = item.pop("result_json", None)
+            item["result"] = json.loads(result_json) if result_json else None
             result.append(item)
         return result
