@@ -49,3 +49,10 @@ def test_command_output_is_redacted(tmp_path):
                                              "print('API_KEY=secret-value')"]}})
     assert "secret-value" not in result["stdout"]
     assert "[REDACTED]" in result["stdout"]
+
+
+def test_oversized_file_write_is_blocked(tmp_path):
+    executor = Executor(tmp_path)
+    with pytest.raises(ExecutionError, match="exceeds"):
+        executor.run({"type": "write_file",
+                      "args": {"path": "large.txt", "content": "x" * (5 * 1024 * 1024 + 1)}})
