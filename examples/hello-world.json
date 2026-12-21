@@ -1,0 +1,1 @@
+{"protocol_version":"1.0","task":{"id":"hello-world","goal":"Create and run a hello-world Python program"},"actions":[{"id":"write","type":"write_file","args":{"path":"hello.py","content":"print(\u0027Hello from Web-agent\u0027)\n"}},{"id":"run","type":"run_command","depends_on":["write"],"args":{"argv":["python3","hello.py"],"cwd":"."}}]}
