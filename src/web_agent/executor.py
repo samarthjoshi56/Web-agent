@@ -62,6 +62,11 @@ def run_bounded(argv, cwd, env, timeout, output_limit):
         else:
             process.kill()
         process.wait()
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     out_thread.join()
     err_thread.join()
     return {
