@@ -1,0 +1,20 @@
+import json
+import sqlite3
+from pathlib import Path
+
+class Store:
+    def __init__(self,path:Path):
+        self.path=path; self.path.parent.mkdir(parents=True,exist_ok=True)
+        with self.connect() as db:
+            db.executescript("CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,goal TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,result_json TEXT); CREATE TABLE IF NOT EXISTS actions(task_id TEXT NOT NULL,action_id TEXT NOT NULL,status TEXT NOT NULL,result_json TEXT,PRIMARY KEY(task_id,action_id));")
+    def connect(self):
+        db=sqlite3.connect(self.path,timeout=10); db.row_factory=sqlite3.Row; return db
+    def create_task(self,task_id,goal):
+        with self.connect() as db: db.execute("INSERT OR REPLACE INTO tasks(id,goal,status) VALUES(?,?,?)",(task_id,goal,"queued"))
+    def task_status(self,task_id,status,result=None):
+        with self.connect() as db: db.execute("UPDATE tasks SET status=?,result_json=? WHERE id=?",(status,json.dumps(result) if result is not None else None,task_id))
+    def action_status(self,task_id,action_id,status,result=None):
+        with self.connect() as db: db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?)",(task_id,action_id,status,json.dumps(result) if result is not None else None))
+    def list_tasks(self):
+        with self.connect() as db: rows=db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT 100").fetchall()
+        return [dict(r) for r in rows]
