@@ -28,6 +28,6 @@
 - Approval tokens are held in memory and are lost when the server restarts.
 - There is no cancellation, live stdout/stderr streaming, crash recovery, package installation workflow, or automatic rollback.
 - Secret redaction is heuristic. It is not a guarantee that every secret format is detected.
-- GitHub Actions passed for the latest CLI/API background-progress implementation. Local macOS installation and end-to-end testing remain required.
+- GitHub Actions run 92 passed for code commit 14f034f on Ubuntu with Python 3.12. The workflow installed the package, passed Ruff, and passed pytest. Local macOS installation and end-to-end testing remain required.
 
 Do not treat this branch as production-hardened. Use a disposable workspace for initial testing.
