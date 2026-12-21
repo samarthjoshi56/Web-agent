@@ -16,6 +16,8 @@ def redact(text: str) -> str:
 
 def sensitive_file(path: Path) -> bool:
     name = path.name.lower()
+    if {".ssh", ".aws", ".azure", ".gnupg"}.intersection(part.lower() for part in path.parts):
+        return True
     return (name == ".env" or name.startswith(".env.") or
             name in {".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519",
                      "credentials", "credentials.json"} or
