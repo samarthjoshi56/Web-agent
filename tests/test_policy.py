@@ -13,5 +13,13 @@ def test_unknown_executable_is_denied():
     assert classify({"type": "run_command", "args": {"argv": ["curl", "https://example.com"]}})[0] == DENY
 
 
+def test_executable_path_is_denied():
+    assert classify({"type": "run_command", "args": {"argv": ["/tmp/python3", "script.py"]}})[0] == DENY
+
+
 def test_read_only_git_is_automatic():
     assert classify({"type": "run_command", "args": {"argv": ["git", "status"]}})[0] == AUTO
+
+
+def test_git_mutation_is_not_automatic():
+    assert classify({"type": "run_command", "args": {"argv": ["git", "branch", "-D", "main"]}})[0] == APPROVAL
