@@ -19,20 +19,34 @@ The core runtime does not require a local model or an AI API key. An optional Op
 
 ## macOS setup
 
-Requires Python 3.11 or newer.
+Requires Python 3.11 or newer. On macOS with Homebrew, use a working Homebrew Python installation. Use the same interpreter for virtual-environment creation and all package commands. Do not install project packages into Homebrew's base Python environment.
 
 ```bash
 git clone https://github.com/samarthjoshi56/Web-agent.git
 cd Web-agent
 git checkout docs/phase-0-architecture
-python3 -m venv .venv
+
+# Select and verify the interpreter. This example uses Homebrew Python 3.13.
+PYTHON=/opt/homebrew/opt/python@3.13/bin/python3.13
+"$PYTHON" -c "import sys, pyexpat, ensurepip; print(sys.version); print('Python runtime OK')"
+
+# Create an isolated project environment.
+"$PYTHON" -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
+
+# Verify the install.
+ruff check src tests
+pytest
+
+# Use a separate directory as the agent's workspace.
 web-agent init ~/WebAgentWorkspace
 cd ~/WebAgentWorkspace
 web-agent serve
 ```
+
+If importing `pyexpat` fails or virtual-environment creation reports an `ensurepip` error, stop. Do not install packages globally or use `--break-system-packages`. Repair the Python installation first. See [macOS troubleshooting](docs/MACOS_SETUP.md).
 
 Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the directory that should be the execution workspace.
 
