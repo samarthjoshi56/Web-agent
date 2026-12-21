@@ -10,10 +10,9 @@ class ExecutionError(RuntimeError):
 
 
 def redact(text: str) -> str:
-    text = re.sub(r"(?i)(authorization\\s*:\\s*bearer\\s+)[^\\s]+", r"\\1[REDACTED]", text)
-    text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\\s*[:=]\\s*)[\\\"']?([^\\s,\\\"']+)", r"\\1\\2[REDACTED]", text)
+    text = re.sub(r"(?i)authorization:\\s*bearer\\s+\\S+", "Authorization: Bearer [REDACTED]", text)
+    text = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\\s*[:=]\\s*\\S+", "[REDACTED]", text)
     return re.sub(r"\\bsk-[A-Za-z0-9_-]{16,}\\b", "[REDACTED]", text)
-
 
 def sensitive_file(path: Path) -> bool:
     name = path.name.lower()
