@@ -56,3 +56,18 @@ def test_oversized_file_write_is_blocked(tmp_path):
     with pytest.raises(ExecutionError, match="exceeds"):
         executor.run({"type": "write_file",
                       "args": {"path": "large.txt", "content": "x" * (5 * 1024 * 1024 + 1)}})
+
+
+def test_command_output_memory_limit(tmp_path):
+    executor = Executor(tmp_path, output_limit=128)
+    result = executor.run({"type": "run_command",
+                           "args": {"argv": ["python3", "-c", "print('x' * 10000)"]}})
+    assert len(result["stdout"].encode()) <= 128
+
+
+def test_command_timeout(tmp_path):
+    executor = Executor(tmp_path, timeout=1)
+    result = executor.run({"type": "run_command",
+                           "args": {"argv": ["python3", "-c", "import time; time.sleep(3)"]}})
+    assert result["timed_out"] is True
+    assert result["exit_code"] != 0
