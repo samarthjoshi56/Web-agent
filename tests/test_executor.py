@@ -18,6 +18,17 @@ def test_escape(tmp_path):
         executor.path("../outside")
 
 
+def test_symlink_path_is_rejected(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (workspace / "link").symlink_to(outside, target_is_directory=True)
+    executor = Executor(workspace)
+    with pytest.raises(ExecutionError):
+        executor.path("link/file")
+
+
 def test_credential_file_read_is_blocked(tmp_path):
     executor = Executor(tmp_path)
     (tmp_path / ".env").write_text("API_KEY=secret")
