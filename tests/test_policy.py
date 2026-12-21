@@ -29,8 +29,8 @@ def test_git_mutation_requires_approval():
     assert classify({"type": "run_command", "args": {"argv": ["git", "branch", "-D", "main"]}})[0] == APPROVAL
 
 
-def test_remote_push_is_denied():
-    assert classify({"type": "run_command", "args": {"argv": ["git", "push", "origin", "main"]}})[0] == DENY
+def test_remote_push_requires_exact_approval():
+    assert classify({"type": "run_command", "args": {"argv": ["git", "push", "origin", "main"]}})[0] == APPROVAL
 
 
 def test_package_install_requires_approval():
