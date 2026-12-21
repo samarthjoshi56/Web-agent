@@ -14,7 +14,8 @@ The core runtime does not require a local model or an AI API key. An optional Op
 - Automatic, exact-approval, and denied policy outcomes.
 - Workspace boundary checks, Git metadata protection, credential-file read blocks, and heuristic output redaction.
 - SQLite task/action journal.
-- Optional OpenAI-compatible planner adapter with autonomous plan/execute/feedback mode.\n- Direct CLI autonomous mode with approval prompts for terminal commands and other risky actions.
+- Optional OpenAI-compatible planner adapter with autonomous plan/execute/feedback mode.
+- Direct CLI autonomous mode with approval prompts for terminal commands and other risky actions.
 - Pytest suite and GitHub Actions CI workflow.
 
 ## macOS setup
@@ -24,7 +25,7 @@ Requires Python 3.11 or newer. On macOS with Homebrew, use a working Homebrew Py
 ```bash
 git clone https://github.com/samarthjoshi56/Web-agent.git
 cd Web-agent
-git checkout docs/phase-0-architecture
+git checkout feature/full-commandline-agent
 
 # Select and verify the interpreter. This example uses Homebrew Python 3.13.
 PYTHON=/opt/homebrew/opt/python@3.13/bin/python3.13
@@ -50,13 +51,17 @@ If importing `pyexpat` fails or virtual-environment creation reports an `ensurep
 
 Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the directory that should be the execution workspace.
 
-To run a JSON plan from the CLI:
+To run an autonomous task directly from the CLI:
 
 ```bash
-web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace
+web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace
 ```
 
-Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
+To run a manually prepared JSON plan, use `web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace`. Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
+
+## Autonomous CLI mode
+
+Configure an OpenAI-compatible model API using the environment variables below, then run `web-agent agent "your task"`. The agent plans, runs command-line tools, reads their output, and continues until it reports completion or reaches its iteration limit. It asks for approval before every terminal command.
 
 ## AI feedback cycle
 
@@ -102,4 +107,4 @@ ruff check src tests
 pytest
 ```
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The implementation is on branch `docs/phase-0-architecture`; review the pull request before merging into `main`.
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The autonomous CLI work is on branch `feature/full-commandline-agent` and depends on `feature/autonomous-agent-loop`. Review PRs #2 and #3 before merging into `main`.
