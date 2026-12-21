@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+MAX_WRITE_BYTES = 5 * 1024 * 1024
+
 
 class ExecutionError(RuntimeError):
     pass
@@ -67,16 +69,22 @@ class Executor:
                 raise ExecutionError("Reading credential and private-key files is blocked.")
             if not path.is_file():
                 raise ExecutionError("File not found.")
-            content = path.read_text(encoding="utf-8")[:self.output_limit]
-            return {"path": str(path), "content": redact(content)}
+            with path.open("r", encoding="utf-8") as stream:
+                content = stream.read(self.output_limit + 1)
+            truncated = len(content) > self.output_limit
+            return {"path": str(path), "content": redact(content[:self.output_limit]),
+                    "truncated": truncated}
         if kind == "write_file":
             path = self.path(args.get("path"))
             content = args.get("content")
             if not isinstance(content, str):
                 raise ExecutionError("content must be a string.")
+            encoded = content.encode("utf-8")
+            if len(encoded) > MAX_WRITE_BYTES:
+                raise ExecutionError(f"File content exceeds {MAX_WRITE_BYTES} bytes.")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            return {"path": str(path), "bytes_written": len(content.encode())}
+            return {"path": str(path), "bytes_written": len(encoded)}
         if kind == "create_directory":
             path = self.path(args.get("path"))
             path.mkdir(parents=True, exist_ok=True)
