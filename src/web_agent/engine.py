@@ -1,3 +1,4 @@
+import threading
 import uuid
 from .executor import Executor
 from .policy import APPROVAL, DENY, approval_token, classify
@@ -9,8 +10,13 @@ class Engine:
         self.executor = Executor(workspace)
         self.store = store
         self.pending = {}
+        self.run_lock = threading.Lock()
 
     def submit(self, raw, approvals=None):
+        with self.run_lock:
+            return self._submit_locked(raw, approvals)
+
+    def _submit_locked(self, raw, approvals=None):
         task = parse_task(raw)
         task_id = task.get("task", {}).get("id") or str(uuid.uuid4())
         self.store.create_task(task_id, task["task"]["goal"])
@@ -66,12 +72,13 @@ class Engine:
                     "error": f"{type(exc).__name__}: {exc}"}
 
     def approve(self, token):
-        pending = self.pending.pop(token, None)
-        if pending is None:
-            raise KeyError("Approval token is invalid or already used.")
-        task_id, action = pending
-        result = self._execute(action)
-        self.store.action_status(task_id, action["id"], result["status"], result)
-        self.store.task_status(task_id, "awaiting_ai", result)
-        return {"task_id": task_id, **result,
-                "feedback": "Send this approved action result to the AI planner. Continue with dependent actions only after checking this result."}
+        with self.run_lock:
+            pending = self.pending.pop(token, None)
+            if pending is None:
+                raise KeyError("Approval token is invalid or already used.")
+            task_id, action = pending
+            result = self._execute(action)
+            self.store.action_status(task_id, action["id"], result["status"], result)
+            self.store.task_status(task_id, "awaiting_ai", result)
+            return {"task_id": task_id, **result,
+                    "feedback": "Send this approved action result to the AI planner. Continue with dependent actions only after checking this result."}
