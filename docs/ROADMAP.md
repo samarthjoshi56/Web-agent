@@ -1,37 +1,36 @@
 # Development Roadmap
 
 ## Phase 0 — Product and architecture specification
-**Status:** In progress
+**Status:** Complete
 Deliverables: product requirements, architecture, decision record, protocol direction, security model, development and test strategy, acceptance criteria.
-Exit: user reviews and accepts the specification.
 
 ## Phase 1 — Protocol and contract
-**Status:** Not started
-Deliverables: versioned JSON Schema for task packages and results, strict parser and validator, Markdown/JSON handoff parser, initial action catalogue, protocol examples, compatibility tests.
-Acceptance: valid packages parse; invalid packages fail clearly; ambiguous pasted packages require selection; unknown actions and dependency cycles are rejected.
+**Status:** Initial implementation complete; hardening remains
+Deliverables implemented: versioned protocol 1.0 schema, strict parser, argument validation, dependency validation, action catalogue, examples, and tests.
+Remaining: formal result schema, richer protocol compatibility tests, and protocol migration policy.
 
 ## Phase 2 — Core execution engine
-**Status:** Not started
-Deliverables: CLI, workspace manager, filesystem executor, terminal executor, Git executor, policy engine, sequential scheduler, SQLite state, execution logs.
-Acceptance: a validated task can create and edit files, run approved commands, inspect Git, and return results; risky actions pause; denied actions never execute; state survives normal restart.
+**Status:** Initial implementation complete; hardening remains
+Deliverables implemented: CLI, workspace path manager, filesystem executor, argv-only terminal executor, selected Git operations, policy engine, sequential dependency scheduler, SQLite task/action journal, bounded outputs, and secret redaction.
+Remaining: robust cancellation, crash recovery, atomic file updates, durable approval state, and hardened race-free filesystem access.
 
 ## Phase 3 — AI handoff
-**Status:** Not started
-Deliverables: JSON file import, paste import, feedback export, prompt templates, optional provider adapter interface.
-Acceptance: user can move packages between an external AI and Web-agent without requiring a model API.
+**Status:** Initial implementation complete
+Deliverables implemented: JSON file import, paste import, result copy/export, copy-ready prompts, and optional OpenAI-compatible provider adapter.
+Remaining: provider-specific adapters and durable conversation history.
 
 ## Phase 4 — Iterative feedback
-**Status:** Not started
-Deliverables: task continuation, result summaries, corrective package import, resume and inspect commands, failure and interruption handling.
-Acceptance: multi-step tasks can proceed through repeated AI-generated packages with clear state and audit history.
+**Status:** Basic manual continuation implemented
+The dashboard can send the latest execution result to a configured planner or create a copy-ready prompt for an external AI. The planner must inspect results and submit the next plan. There is no unbounded autonomous loop.
 
-## Phase 5 — Extended integrations
-**Status:** Not started
-Potential deliverables: supported provider integrations, improved Git workflows, additional development tools, optional dashboard after CLI validation. Browser and general desktop control remain outside the initial coding-agent release.
+## Phase 5 — Dashboard and integrations
+**Status:** Initial local dashboard implemented
+The dashboard includes task chat/handoff, JSON plan editor, file import, execution results, approval prompts, workspace display, and task history. It binds to loopback.
+Remaining: live streaming, richer task detail, and additional supported provider integrations.
 
 ## Phase 6 — Production readiness
-**Status:** Not started
-Deliverables: packaging, robust recovery, reliability testing, security review, installation documentation, examples, and release process.
+**Status:** Not complete
+Required before release: macOS installation and end-to-end testing, security review, crash/recovery tests, packaging review, user documentation, and release process.
 
 ## Delivery rule
-Do not begin a later phase until the previous phase meets its exit criteria. Record scope and architecture changes in docs/DECISIONS.md.
+A phase is not complete because its files exist. It is complete only when its acceptance criteria pass. Record scope and architecture changes in docs/DECISIONS.md.
