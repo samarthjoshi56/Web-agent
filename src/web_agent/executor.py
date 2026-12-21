@@ -1,7 +1,9 @@
 import os
 import re
 import shutil
+import signal
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,48 @@ def sensitive_file(path: Path) -> bool:
             name in {".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519",
                      "credentials", "credentials.json"} or
             path.suffix.lower() in {".pem", ".key", ".p12", ".pfx"})
+
+
+def run_bounded(argv, cwd, env, timeout, output_limit):
+    process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, shell=False,
+                               start_new_session=(os.name == "posix"))
+    stdout, stderr = bytearray(), bytearray()
+
+    def drain(stream, buffer):
+        while True:
+            chunk = stream.read(4096)
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            if len(buffer) > output_limit:
+                del buffer[:-output_limit]
+
+    out_thread = threading.Thread(target=drain, args=(process.stdout, stdout), daemon=True)
+    err_thread = threading.Thread(target=drain, args=(process.stderr, stderr), daemon=True)
+    out_thread.start()
+    err_thread.start()
+    timed_out = False
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        else:
+            process.kill()
+        process.wait()
+    out_thread.join()
+    err_thread.join()
+    return {
+        "exit_code": process.returncode,
+        "stdout": bytes(stdout).decode("utf-8", errors="replace"),
+        "stderr": bytes(stderr).decode("utf-8", errors="replace"),
+        "timed_out": timed_out,
+    }
 
 
 class Executor:
@@ -108,11 +152,11 @@ class Executor:
             timeout = min(max(int(args.get("timeout", self.timeout)), 1), self.timeout)
             env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                    "HOME": str(self.workspace), "LANG": "en_US.UTF-8", "CI": "1"}
-            result = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True,
-                                    timeout=timeout, shell=False, check=False)
-            return {"argv": argv, "exit_code": result.returncode,
-                    "stdout": redact(result.stdout[-self.output_limit:]),
-                    "stderr": redact(result.stderr[-self.output_limit:])}
+            result = run_bounded(argv, cwd, env, timeout, self.output_limit)
+            result["stdout"] = redact(result["stdout"])
+            result["stderr"] = redact(result["stderr"])
+            result["argv"] = argv
+            return result
         if kind.startswith("git_"):
             return self.git(kind, args)
         raise ExecutionError(f"Unsupported action: {kind}")
@@ -128,8 +172,11 @@ class Executor:
             raise ExecutionError("Branch name required.")
         if kind == "git_commit" and not args.get("message"):
             raise ExecutionError("Commit message required.")
-        result = subprocess.run(["git", *argv], cwd=self.workspace, capture_output=True,
-                                text=True, timeout=self.timeout, shell=False, check=False)
-        return {"argv": ["git", *argv], "exit_code": result.returncode,
-                "stdout": redact(result.stdout[-self.output_limit:]),
-                "stderr": redact(result.stderr[-self.output_limit:])}
+        result = run_bounded(["git", *argv], self.workspace,
+                             {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                              "HOME": str(self.workspace), "LANG": "en_US.UTF-8", "CI": "1"},
+                             self.timeout, self.output_limit)
+        result["argv"] = ["git", *argv]
+        result["stdout"] = redact(result["stdout"])
+        result["stderr"] = redact(result["stderr"])
+        return result
