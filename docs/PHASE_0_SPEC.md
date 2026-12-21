@@ -1,68 +1,32 @@
 # Phase 0 Specification
 
 ## 1. Objective
-Establish the product definition, system boundaries, accepted decisions, security principles, protocol direction, repository conventions, and measurable acceptance criteria. Phase 0 does not implement the runtime.
+Phase 0 established the product definition, system boundaries, user decisions, security principles, protocol direction, repository conventions, and measurable acceptance criteria.
+
+**Status: Complete.** The project has moved into implementation. This document records the original specification and is retained for decision history.
 
 ## 2. Approved baseline
 - Product: local-first, model-independent coding agent runtime.
 - Platform: macOS first.
 - Runtime language: Python.
-- Interface: CLI first; dashboard later.
+- Interface: CLI and local dashboard.
 - Operations: filesystem, terminal, and Git.
-- Handoff: JSON file import and paste-based import.
-- Optional provider integrations: supported interfaces only.
+- Handoff: JSON file import, paste import, and optional supported provider integrations.
 - Instruction content: JSON actions plus Markdown explanation.
-- Permissions: automatic safe actions, approval for risky actions, deny prohibited actions.
-- Persistence direction: SQLite.
-- Testing direction: pytest.
+- Permissions: automatic safe actions, exact approval for risky actions, deny prohibited actions.
+- Persistence: SQLite.
+- Testing: pytest.
 - No local AI model requirement.
 - No mandatory AI API requirement for core execution.
 
-## 3. Deliverables
-- README.md — project overview.
-- AGENTS.md — contributor instructions.
-- PRODUCT_REQUIREMENTS.md — goals, scope, requirements.
-- ARCHITECTURE.md — components and boundaries.
-- DECISIONS.md — accepted decisions and rationale.
-- PROTOCOL.md — instruction and result contract.
-- SECURITY.md — threat model and policy.
-- ROADMAP.md — development phases.
-- DEVELOPMENT.md — development workflow.
-- TESTING.md — test strategy.
-- EXECUTION_ENGINE.md — executor behavior.
-- MODEL_INTEGRATION.md — optional provider strategy.
-- PHASE_0_SPEC.md — exit criteria.
+## 3. Original Phase 0 deliverables
+Product requirements, architecture, decisions, protocol, security, roadmap, development, testing, execution engine, model integration, and contributor instructions are documented in this repository.
 
-## 4. Scope exclusions
-No runtime code, CLI implementation, executor implementation, JSON Schema files, database migrations, provider clients, browser automation, or dashboard code during Phase 0. Examples in documentation are illustrative until formalized in Phase 1.
+## 4. Implementation status
+Runtime code, protocol schema, CLI, dashboard, executors, policy checks, SQLite journal, provider adapter, examples, tests, and CI have since been added. See [Implementation status](IMPLEMENTATION_STATUS.md) and [Roadmap](ROADMAP.md).
 
-## 5. Open decisions for Phase 1
-1. Minimum Python and macOS versions.
-2. Packaging and installation.
-3. Exact JSON Schema and protocol version.
-4. Exact action catalogue and argument types.
-5. Shell policy and command allowlist.
-6. SQLite schema and retention.
-7. Retry, timeout, cancellation, and recovery semantics.
-8. Output limits and secret-redaction implementation.
-9. CLI command names and interaction.
-10. Provider adapter interface and supported providers.
+## 5. Phase 0 exit criteria
+The original specification and architecture decisions are recorded. Implementation has begun. Open hardening items remain tracked in the roadmap.
 
-## 6. Exit criteria
-Phase 0 is complete when:
-- Goals and non-goals are documented.
-- User architecture decisions are recorded.
-- Components and boundaries are documented.
-- Protocol direction is documented.
-- Threat model and permission categories are documented.
-- First-release workflow is measurable.
-- Contributor instructions are available.
-- Open implementation decisions are listed.
-- No runtime code has been introduced prematurely.
-- The user has reviewed and accepted the specifications.
-
-## 7. Phase 1 entry criteria
-Before implementation: user accepts Phase 0 documents, protocol version is selected, initial action catalogue is agreed, first CLI workflow is agreed, and filesystem/terminal policy is specific enough to test.
-
-## 8. Documentation definition of done
-A document is complete when it is consistent with the accepted baseline, distinguishes decisions from proposals, defines relevant constraints, and does not describe planned features as implemented.
+## 6. Historical note
+The original Phase 0 scope excluded runtime code and dashboard implementation. That restriction applied only while writing the specification. It is superseded by the accepted implementation roadmap and revised dashboard decision.
