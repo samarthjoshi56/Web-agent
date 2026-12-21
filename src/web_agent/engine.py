@@ -62,10 +62,11 @@ class Engine:
     def _execute(self, action):
         try:
             output = self.executor.run(action)
-            status = "succeeded" if output.get("exit_code", 0) == 0 else "failed"
+            status = "succeeded" if output.get("exit_code", 0) == 0 and not output.get("timed_out") else "failed"
             item = {"id": action["id"], "status": status, "result": output}
             if status == "failed":
-                item["error"] = output.get("stderr") or "Command returned non-zero exit code."
+                item["error"] = ("Command timed out." if output.get("timed_out")
+                                 else output.get("stderr") or "Command returned non-zero exit code.")
             return item
         except Exception as exc:
             return {"id": action["id"], "status": "failed",
