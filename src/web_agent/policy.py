@@ -7,7 +7,6 @@ APPROVAL = "approval_required"
 DENY = "denied"
 READ_ONLY = {"read_file", "git_status", "git_diff", "git_branch_list"}
 SAFE_COMMANDS = {"python", "python3", "pytest", "ruff", "git"}
-SAFE_GIT = {"status", "diff", "branch", "log", "show"}
 
 
 def classify(action: dict[str, Any]) -> tuple[str, str]:
@@ -22,13 +21,17 @@ def classify(action: dict[str, Any]) -> tuple[str, str]:
         argv = args.get("argv")
         if not isinstance(argv, list) or not argv or not all(isinstance(x, str) for x in argv):
             return DENY, "Commands require argv: string[]."
-        executable = argv[0].rsplit("/", 1)[-1]
-        if executable not in SAFE_COMMANDS:
-            return DENY, f"Executable {executable!r} is not in the command allowlist."
+        executable = argv[0]
+        if "/" in executable or "\\" in executable or executable not in SAFE_COMMANDS:
+            return DENY, "Only an allowlisted executable name is accepted. Executable paths are denied."
         if any(x in {";", "&&", "||", "|", ">", "<", "$("} for x in argv):
             return DENY, "Shell operators are not accepted."
-        if executable == "git" and len(argv) > 1 and argv[1] in SAFE_GIT:
-            return AUTO, "Read-only Git command."
+        if executable == "git":
+            if argv == ["git", "status"] or argv == ["git", "diff"] or argv in (
+                ["git", "branch"], ["git", "branch", "--list"]
+            ):
+                return AUTO, "Restricted read-only Git command."
+            return APPROVAL, "Git command may change repository state. Approve this exact argv."
         return APPROVAL, "Program execution can change files or access data. Approve this exact argv."
     return DENY, "No policy is defined for this action."
 
