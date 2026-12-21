@@ -1,8 +1,11 @@
+import asyncio
 from pathlib import Path
 import json
 import typer
 import uvicorn
+from .agent import AgentRunner
 from .engine import Engine
+from .provider import is_configured
 from .store import Store
 
 app = typer.Typer(no_args_is_help=True, help="Local-first coding agent runtime.")
@@ -43,6 +46,63 @@ def run(plan_file: Path, workspace: Path = typer.Option(Path.cwd(), "--workspace
     except (OSError, ValueError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from exc
+
+
+@app.command()
+def agent(
+    goal: str = typer.Argument(..., help="Coding task to complete."),
+    workspace: Path = typer.Option(Path.cwd(), "--workspace", "-w"),
+    max_steps: int = typer.Option(20, "--max-steps", min=1, max=100),
+):
+    """Run an autonomous coding task from the command line."""
+    if not is_configured():
+        typer.echo(
+            "No model API configured. Set WEB_AGENT_MODEL_BASE_URL and WEB_AGENT_MODEL "
+            "(and WEB_AGENT_MODEL_API_KEY when required).",
+            err=True,
+        )
+        raise typer.Exit(2)
+
+    engine = make_engine(workspace)
+    runner = AgentRunner(engine, engine.store, max_steps=max_steps)
+    task_id = runner.prepare(goal)
+
+    async def execute():
+        while task_id in runner.runs:
+            await runner.run(task_id)
+            pending = [
+                (token, action) for token, (pending_task, action) in engine.pending.items()
+                if pending_task == task_id
+            ]
+            if not pending:
+                break
+            for token, action in pending:
+                typer.echo("Approval required for this exact terminal or filesystem action:")
+                typer.echo(json.dumps(action, indent=2))
+                if not typer.confirm("Allow this action?", default=False):
+                    engine.pending.pop(token, None)
+                    engine.store.task_status(
+                        task_id, "failed", {"error": "User denied a required action."}
+                    )
+                    runner.runs.pop(task_id, None)
+                    return
+                result = await asyncio.to_thread(engine.approve, token)
+                runner.add_approval_result(task_id, result)
+
+    try:
+        asyncio.run(execute())
+    except KeyboardInterrupt:
+        engine.store.task_status(task_id, "interrupted", {"error": "Stopped by user."})
+        runner.runs.pop(task_id, None)
+        typer.echo("Agent interrupted.")
+        raise typer.Exit(130)
+
+    typer.echo(json.dumps({
+        "task": engine.store.get_task(task_id),
+        "actions": engine.store.get_actions(task_id),
+    }, indent=2))
+    if engine.store.get_task(task_id)["status"] != "completed":
+        raise typer.Exit(1)
 
 
 @app.command()
