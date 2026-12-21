@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/web-agent/protocol-v1.schema.json",
+  "title": "Web-agent task protocol 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "task", "actions"],
+  "properties": {
+    "protocol_version": { "const": "1.0" },
+    "task": {
+      "type": "object",
+      "required": ["goal"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "goal": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$" },
+          "type": { "enum": ["read_file", "write_file", "create_directory", "move_path", "delete_path", "run_command", "git_status", "git_diff", "git_branch_list", "git_branch_create", "git_add", "git_commit"] },
+          "args": { "type": "object" },
+          "depends_on": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

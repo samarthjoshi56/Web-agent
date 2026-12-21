@@ -1,1 +1,105 @@
 # Web-agent
+
+Web-agent is a local-first coding agent runtime. It connects an AI planner to a local workspace. The AI creates plans. Web-agent validates and executes JSON actions, applies permission rules, records results, and returns structured feedback for the next AI iteration.
+
+The core runtime does not require a local model or an AI API key. An optional OpenAI-compatible chat-completions endpoint can generate plans inside the dashboard.
+
+## Implemented
+
+- Python 3.11+ package and CLI.
+- Local dashboard with chat/planner handoff, JSON paste and file import, approval prompts, live per-action status, execution results, and task history.
+- Copy-ready prompts and execution-result handoff to an external AI.
+- Versioned JSON protocol 1.0 with argument and dependency validation.
+- Sequential filesystem, argv-only terminal, and selected Git executors.
+- Automatic, exact-approval, and denied policy outcomes.
+- Workspace boundary checks, Git metadata protection, credential-file read blocks, and heuristic output redaction.
+- SQLite task/action journal.
+- Optional OpenAI-compatible planner adapter.
+- Pytest suite and GitHub Actions CI workflow.
+
+## macOS setup
+
+Requires Python 3.11 or newer. On macOS with Homebrew, use a working Homebrew Python installation. Use the same interpreter for virtual-environment creation and all package commands. Do not install project packages into Homebrew's base Python environment.
+
+```bash
+git clone https://github.com/samarthjoshi56/Web-agent.git
+cd Web-agent
+git checkout docs/phase-0-architecture
+
+# Select and verify the interpreter. This example uses Homebrew Python 3.13.
+PYTHON=/opt/homebrew/opt/python@3.13/bin/python3.13
+"$PYTHON" -c "import sys, pyexpat, ensurepip; print(sys.version); print('Python runtime OK')"
+
+# Create an isolated project environment.
+"$PYTHON" -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+
+# Verify the install.
+ruff check src tests
+pytest
+
+# Use a separate directory as the agent's workspace.
+web-agent init ~/WebAgentWorkspace
+cd ~/WebAgentWorkspace
+web-agent serve
+```
+
+If importing `pyexpat` fails or virtual-environment creation reports an `ensurepip` error, stop. Do not install packages globally or use `--break-system-packages`. Repair the Python installation first. See [macOS troubleshooting](docs/MACOS_SETUP.md).
+
+Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the directory that should be the execution workspace.
+
+To run a JSON plan from the CLI:
+
+```bash
+web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace
+```
+
+Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
+
+## AI feedback cycle
+
+1. Enter the coding goal in the dashboard.
+2. If a planner provider is configured, the dashboard requests a JSON plan. Otherwise, copy the generated prompt to ChatGPT or another AI.
+3. Paste the AI's JSON plan or import its JSON file.
+4. Web-agent executes eligible actions and displays per-action progress.
+5. Review the result JSON. Send it to the configured planner or copy the follow-up prompt to the external AI.
+6. Submit the next plan. Completed side effects must not be repeated.
+
+Optional provider variables:
+
+- `WEB_AGENT_MODEL_BASE_URL`: OpenAI-compatible API base URL.
+- `WEB_AGENT_MODEL`: model identifier.
+- `WEB_AGENT_MODEL_API_KEY`: optional API key.
+
+The dashboard does not automate consumer AI websites. Provider support uses a documented HTTP API format. ChatGPT subscriptions do not automatically provide API access.
+
+## Protocol
+
+Each plan is a JSON object with `protocol_version: "1.0"`, a non-empty `task.goal`, and an ordered `actions` array. Each action has a unique `id`, registered `type`, object `args`, and optional `depends_on` list.
+
+Supported action types: `read_file`, `write_file`, `create_directory`, `move_path`, `delete_path`, `run_command`, `git_status`, `git_diff`, `git_branch_list`, `git_branch_create`, `git_add`, and `git_commit`.
+
+Terminal commands require an argv array. Shell strings are not accepted. Program execution requires approval.
+
+## Security and limitations
+
+- File paths are resolved and checked against the selected workspace.
+- Direct access to Git metadata and common credential/private-key files is blocked.
+- Subprocesses use `shell=False` and a restricted environment.
+- Command output is bounded and common secret patterns are redacted.
+- Destructive file operations, overwrites, Git mutations, and program execution require exact approval.
+- The dashboard is a single-user local interface. It has no authentication and must not be exposed to a network.
+- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Approval state is in memory. There is no rollback or crash recovery.
+- The AI feedback loop is explicit and user-mediated. It does not run unbounded autonomous iterations.
+
+## Development
+
+```bash
+python -m pip install -e ".[dev]"
+ruff check src tests
+pytest
+```
+
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The implementation is on branch `docs/phase-0-architecture`; review the pull request before merging into `main`.

@@ -1,0 +1,76 @@
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+
+class Store:
+    def __init__(self, path: Path):
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS tasks(
+                id TEXT PRIMARY KEY, goal TEXT NOT NULL, status TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP, result_json TEXT
+            );
+            CREATE TABLE IF NOT EXISTS actions(
+                task_id TEXT NOT NULL, action_id TEXT NOT NULL, status TEXT NOT NULL,
+                result_json TEXT, PRIMARY KEY(task_id, action_id)
+            );
+            """)
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def create_task(self, task_id, goal):
+        with self.connect() as db:
+            db.execute("INSERT OR REPLACE INTO tasks(id,goal,status) VALUES(?,?,?)",
+                       (task_id, goal, "queued"))
+
+    def task_status(self, task_id, status, result=None):
+        with self.connect() as db:
+            db.execute("UPDATE tasks SET status=?,result_json=? WHERE id=?",
+                       (status, json.dumps(result) if result is not None else None, task_id))
+
+    def action_status(self, task_id, action_id, status, result=None):
+        with self.connect() as db:
+            db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?)",
+                       (task_id, action_id, status,
+                        json.dumps(result) if result is not None else None))
+
+    def list_tasks(self):
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM tasks ORDER BY created_at DESC LIMIT 100").fetchall()
+        return [dict(row) for row in rows]
+
+    def get_task(self, task_id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            return None
+        task = dict(row)
+        result_json = task.pop("result_json", None)
+        task["result"] = json.loads(result_json) if result_json else None
+        return task
+
+    def get_actions(self, task_id):
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM actions WHERE task_id=? ORDER BY rowid", (task_id,)).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            result_json = item.pop("result_json", None)
+            item["result"] = json.loads(result_json) if result_json else None
+            result.append(item)
+        return result
