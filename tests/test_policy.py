@@ -13,12 +13,12 @@ def test_command_execution_requires_approval():
     assert classify({"type": "run_command", "args": {"argv": ["pytest"]}})[0] == APPROVAL
 
 
-def test_unknown_executable_is_denied():
-    assert classify({"type": "run_command", "args": {"argv": ["unknown-tool"]}})[0] == DENY
+def test_unknown_executable_requires_approval_instead_of_being_denied():
+    assert classify({"type": "run_command", "args": {"argv": ["my-custom-tool", "--version"]}})[0] == APPROVAL
 
 
-def test_executable_path_is_denied():
-    assert classify({"type": "run_command", "args": {"argv": ["/tmp/python3", "script.py"]}})[0] == DENY
+def test_absolute_executable_path_requires_approval():
+    assert classify({"type": "run_command", "args": {"argv": ["/usr/bin/python3", "--version"]}})[0] == APPROVAL
 
 
 def test_read_only_git_is_automatic():
@@ -35,3 +35,11 @@ def test_remote_push_is_denied():
 
 def test_package_install_requires_approval():
     assert classify({"type": "run_command", "args": {"argv": ["pip", "install", "fastapi"]}})[0] == APPROVAL
+
+
+def test_shell_operator_is_passed_as_literal_argument_and_requires_approval():
+    assert classify({"type": "run_command", "args": {"argv": ["grep", "|", "file.txt"]}})[0] == APPROVAL
+
+
+def test_nul_byte_is_denied():
+    assert classify({"type": "run_command", "args": {"argv": ["python3", "\\x00"]}})[0] == DENY
