@@ -29,10 +29,12 @@ Support JSON file import and paste-based handoff. Optional provider integrations
 
 Automatically execute actions classified as safe. Require approval for risky actions. Deny actions that violate hard security rules. Policy decisions must be visible and testable.
 
-## ADR-006: CLI first, dashboard later
-**Status:** Accepted
+## ADR-006: CLI and dashboard in the first usable release
+**Status:** Revised and accepted
 
-Build a CLI first. Consider a local dashboard only after the core workflow is stable.
+Provide both a CLI and a local dashboard. The CLI supports scripts and direct JSON-file execution. The dashboard provides chat/planner handoff, JSON file and paste import, execution visibility, approval prompts, task history, and AI feedback handoff.
+
+**Rationale:** The user explicitly requested a dashboard as part of the first usable product. The dashboard remains local-only and does not automate consumer AI websites.
 
 ## ADR-007: JSON actions with Markdown explanations
 **Status:** Accepted
@@ -40,11 +42,16 @@ Build a CLI first. Consider a local dashboard only after the core workflow is st
 Use structured JSON for executable actions and Markdown for human-readable explanations. The parser must keep them separate. Markdown code blocks never execute automatically.
 
 ## ADR-008: Python runtime and SQLite state
-**Status:** Proposed baseline
+**Status:** Accepted
 
-Use Python and SQLite for a lightweight local runtime. Confirm exact Python version and packaging details during Phase 1.
+Use Python 3.11+ and SQLite for a lightweight local runtime. The initial package uses Typer, FastAPI, Pydantic, and pytest.
 
 ## ADR-009: Sequential execution in MVP
 **Status:** Accepted
 
 Execute actions sequentially while respecting dependencies. Defer parallel scheduling until ordering and recovery behavior are proven.
+
+## ADR-010: No unbounded autonomous execution
+**Status:** Accepted
+
+The MVP uses explicit plan submission and result handoff. An AI can generate the next plan from execution feedback, but Web-agent does not run unbounded autonomous loops. Risky actions require exact approval.
