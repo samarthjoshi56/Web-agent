@@ -1,3 +1,4 @@
+import asyncio
 import json
 import uuid
 
@@ -6,7 +7,7 @@ from .provider import plan
 
 
 class AgentRunner:
-    def __init__(self, engine, store, max_steps=12):
+    def __init__(self, engine, store, max_steps=20):
         self.engine = engine
         self.store = store
         self.max_steps = max_steps
@@ -28,7 +29,7 @@ class AgentRunner:
         if run is not None:
             run["messages"].append({
                 "role": "user",
-                "content": "Approved action execution result. Continue the same task.\n"
+                "content": "Approved action execution result. Continue the same task.\\n"
                            + json.dumps(result),
             })
 
@@ -44,7 +45,8 @@ class AgentRunner:
                 if isinstance(response, dict) and response.get("done") is True:
                     summary = response.get("summary", "Task completed.")
                     self.store.task_status(
-                        task_id, "completed", {"summary": summary, "iterations": state["step"]}
+                        task_id, "completed",
+                        {"summary": summary, "iterations": state["step"]},
                     )
                     self.runs.pop(task_id, None)
                     return
@@ -61,12 +63,12 @@ class AgentRunner:
                 state["seen_action_ids"].update(action["id"] for action in task["actions"])
                 task["task"]["id"] = task_id
                 self.store.task_status(task_id, "running")
-                result = self.engine.submit(task)
+                result = await asyncio.to_thread(self.engine.submit, task)
                 state["messages"].append({"role": "assistant", "content": raw})
                 state["messages"].append({
                     "role": "user",
                     "content": "Execution result. Continue from this exact state. "
-                               "Do not repeat completed side effects.\n"
+                               "Do not repeat completed side effects.\\n"
                                + json.dumps(result),
                 })
                 state["step"] += 1
