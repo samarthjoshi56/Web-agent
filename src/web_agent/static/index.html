@@ -12,7 +12,42 @@ async function refresh(){try{const h=await api('/api/health');$('health').textCo
 async function askPlanner(message){const d=await api('/api/chat',{message});$('chatout').textContent=d.message+'\n\n'+(d.prompt||'');latestPrompt=d.prompt||'';if(d.plan)$('plan').value=d.plan}
 $('send').onclick=async()=>{try{await askPlanner($('chat').value)}catch(e){$('chatout').textContent=e.message}};
 $('continue').onclick=async()=>{if(!latestResult){$('chatout').textContent='Run a task first.';return}try{await askPlanner('Continue the same coding task. Inspect this execution result. Do not repeat completed side effects. Return the next protocol 1.0 JSON plan only.\n\nEXECUTION RESULT:\n'+JSON.stringify(latestResult))}catch(e){$('chatout').textContent=e.message}};
-$('execute').onclick=async()=>{try{const d=await api('/api/execute',{plan:$('plan').value});latestResult=d;$('log').textContent=JSON.stringify(d,null,2);for(const a of d.actions||[]){if(a.status==='approval_required'){const ok=confirm('Approve this exact action?\n'+JSON.stringify(a.action,null,2));if(ok){const next=await api('/api/approve/'+a.approval_token,{});latestResult.approval_result=next;$('log').textContent+='\n\nAPPROVAL RESULT\n'+JSON.stringify(next,null,2)}}}refresh()}catch(e){$('log').textContent='ERROR: '+e.message}};
+async function watchTask(id) {
+  try {
+    const state = await api('/api/tasks/' + id);
+    latestResult = {task: state.task, actions: state.actions, approval_result: state.task.result};
+    $('log').textContent = JSON.stringify(latestResult, null, 2);
+    if (state.task.status === 'queued' || state.task.status === 'running') {
+      setTimeout(() => watchTask(id), 600);
+      return;
+    }
+    if (state.task.status === 'approval_required') {
+      for (const action of state.actions) {
+        if (action.status === 'approval_required' && action.result && action.result.approval_token) {
+          const ok = confirm('Approve this exact action?\n' + JSON.stringify(action.result.action, null, 2));
+          if (ok) {
+            const result = await api('/api/approve/' + action.result.approval_token, {});
+            latestResult.approval_result = result;
+            $('log').textContent = JSON.stringify(latestResult, null, 2);
+          }
+        }
+      }
+    }
+    refresh();
+  } catch (error) {
+    if (error.message === 'Task not found.') setTimeout(() => watchTask(id), 400);
+    else $('log').textContent = 'ERROR: ' + error.message;
+  }
+}
+$('execute').onclick = async () => {
+  try {
+    const queued = await api('/api/execute', {plan: $('plan').value});
+    $('log').textContent = 'Task ' + queued.task_id + ' queued. Waiting for action updates…';
+    watchTask(queued.task_id);
+  } catch (error) {
+    $('log').textContent = 'ERROR: ' + error.message;
+  }
+};
 $('copy').onclick=async()=>{if(!latestResult)return;await navigator.clipboard.writeText(JSON.stringify(latestResult,null,2));$('chatout').textContent='Execution result copied.'};
 $('file').onchange=async e=>{const file=e.target.files[0];if(!file)return;$('plan').value=await file.text();$('log').textContent='Imported '+file.name};
 $('copyprompt').onclick=async()=>{if(!latestPrompt){$('chatout').textContent='Generate a prompt first.';return}await navigator.clipboard.writeText(latestPrompt);$('chatout').textContent='AI prompt copied.'};
