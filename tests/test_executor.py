@@ -1,8 +1,40 @@
 import pytest
-from web_agent.executor import Executor,ExecutionError
+from web_agent.executor import Executor, ExecutionError
+
+
 def test_workspace_and_command(tmp_path):
-    e=Executor(tmp_path); e.run({"type":"write_file","args":{"path":"x","content":"hello"}}); assert e.run({"type":"read_file","args":{"path":"x"}})["content"]=="hello"
-    assert e.run({"type":"run_command","args":{"argv":["python3","-c","print(1)"]}})["exit_code"]==0
+    executor = Executor(tmp_path)
+    executor.run({"type": "write_file", "args": {"path": "x", "content": "hello"}})
+    assert executor.run({"type": "read_file", "args": {"path": "x"}})["content"] == "hello"
+    result = executor.run({"type": "run_command",
+                           "args": {"argv": ["python3", "-c", "print('ok')"]}})
+    assert result["exit_code"] == 0
+    assert "ok" in result["stdout"]
+
+
 def test_escape(tmp_path):
-    e=Executor(tmp_path/"work")
-    with pytest.raises(ExecutionError): e.path("../outside")
+    executor = Executor(tmp_path / "work")
+    with pytest.raises(ExecutionError):
+        executor.path("../outside")
+
+
+def test_credential_file_read_is_blocked(tmp_path):
+    executor = Executor(tmp_path)
+    (tmp_path / ".env").write_text("API_KEY=secret")
+    with pytest.raises(ExecutionError):
+        executor.run({"type": "read_file", "args": {"path": ".env"}})
+
+
+def test_git_metadata_access_is_blocked(tmp_path):
+    executor = Executor(tmp_path)
+    with pytest.raises(ExecutionError):
+        executor.path(".git/config")
+
+
+def test_command_output_is_redacted(tmp_path):
+    executor = Executor(tmp_path)
+    result = executor.run({"type": "run_command",
+                           "args": {"argv": ["python3", "-c",
+                                             "print('API_KEY=secret-value')"]}})
+    assert "secret-value" not in result["stdout"]
+    assert "[REDACTED]" in result["stdout"]
