@@ -32,10 +32,10 @@ For Ollama, make sure the Ollama server is running and set the base URL and mode
 
 Risky actions still require exact user approval. After approval, Web-agent resumes the same task automatically.
 
-## Important limits
+## Command-line mode\n\nYou can run the autonomous agent without opening the dashboard:\n\n```bash\nweb-agent agent "Inspect the project, run tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace\n```\n\nThe agent can call installed command-line tools. Commands use argument arrays and run with shell execution disabled. Every terminal command requires approval for its exact arguments. This includes package installation, network tools, build tools, Git changes, and custom executables. The CLI displays the command and asks before it runs. Use `--max-steps` to change the planning iteration limit.\n\n## Important limits
 
 - The model provider controls API usage, billing, and rate limits. A consumer chat subscription does not automatically provide API access.
 - The dashboard remains local-only. Do not expose it to a network.
 - The current autonomous run state is held in memory. Restarting the server interrupts an active run.
-- The loop has a 12-iteration limit. It does not run indefinitely.
+- The loop has a configurable iteration limit. The default is 20 planning iterations.
 - Model output is untrusted and must pass the same protocol validation and execution policy as manually supplied plans.
