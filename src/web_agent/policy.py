@@ -6,13 +6,6 @@ AUTO = "automatic"
 APPROVAL = "approval_required"
 DENY = "denied"
 READ_ONLY = {"read_file", "git_status", "git_diff", "git_branch_list"}
-SAFE_COMMANDS = {
-    "python", "python3", "pytest", "ruff", "git", "pip", "pip3", "uv",
-    "node", "npm", "npx", "pnpm", "yarn", "bun", "cargo", "rustc",
-    "swift", "xcodebuild", "make", "cmake", "clang", "clang++", "gcc",
-    "g++", "go", "java", "javac", "brew", "curl", "wget", "tar", "unzip",
-    "zip", "ls", "pwd", "find", "grep", "sed", "awk", "which", "tree"
-}
 DENIED_GIT = {"push", "reset", "rebase", "clean", "filter-branch", "filter-repo",
               "gc", "prune", "update-ref", "replace"}
 SENSITIVE_NAMES = {".env", ".netrc", ".npmrc", ".pypirc", "id_rsa", "id_ed25519",
@@ -32,22 +25,21 @@ def classify(action: dict[str, Any]) -> tuple[str, str]:
         return APPROVAL, "This operation changes or removes project state."
     if kind == "run_command":
         argv = args.get("argv")
-        if not isinstance(argv, list) or not argv or not all(isinstance(x, str) for x in argv):
-            return DENY, "Commands require argv: string[]."
+        if not isinstance(argv, list) or not argv or not all(
+            isinstance(x, str) and x and "\\x00" not in x for x in argv
+        ):
+            return DENY, "Commands require a non-empty argv string array without NUL bytes."
         executable = argv[0]
-        if "/" in executable or "\\" in executable or executable not in SAFE_COMMANDS:
-            return DENY, "Executable is not in the command allowlist. Executable paths are denied."
-        if any(x in {";", "&&", "||", "|", ">", "<", "$("} for x in argv):
-            return DENY, "Shell operators are not accepted."
-        if executable == "git":
-            if len(argv) > 1 and argv[1] in DENIED_GIT:
-                return DENY, "This Git operation is excluded from the MVP."
-            if argv == ["git", "status"] or argv == ["git", "diff"] or argv in (
-                ["git", "branch"], ["git", "branch", "--list"]
-            ):
-                return AUTO, "Restricted read-only Git command."
-            return APPROVAL, "Git command may change repository state. Approve this exact argv."
-        return APPROVAL, "Program execution or network access requires approval for this exact argv."
+        if executable in {"git"} and len(argv) > 1 and argv[1] in DENIED_GIT:
+            return DENY, "This Git operation is blocked by the default safety policy."
+        if argv in (["git", "status"], ["git", "diff"], ["git", "branch"],
+                    ["git", "branch", "--list"]):
+            return AUTO, "Restricted read-only Git command."
+        return APPROVAL, (
+            "Terminal command execution requires approval for this exact argv. "
+            "Commands run without a shell."
+        )
+    return DENY, "Unsupported action type."
 
 
 def approval_token(action: dict[str, Any]) -> str:
