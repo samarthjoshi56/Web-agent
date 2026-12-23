@@ -26,7 +26,7 @@ async def plan(messages):
         "depends_on?:string[]}]. Allowed action types: read_file, write_file, create_directory, "
         "move_path, delete_path, run_command, git_status, git_diff, git_branch_list, "
         "git_branch_create, git_add, git_commit. Terminal commands must use argv arrays, never "
-        "shell strings. For a completed task, return {\"done\":true,\"summary\":\"...\"}. "
+        "shell strings. For a completed task, return {\"done\":true,\"summary\":\"...\",\"evidence\":[\"successful_action_id\"]}. Evidence must reference successful action IDs from execution results. Do not claim completion without relevant verification evidence. "
         "Use a small number of actions per iteration. Inspect before modifying. After each "
         "execution result, use the actual results to decide the next step. If an action fails, "
         "diagnose and create a corrective plan. Never repeat a completed side effect. Action IDs "
