@@ -122,27 +122,23 @@ def resume(
 
     async def execute():
         while task_id in runner.runs:
-            await runner.run(task_id)
             pending = [
                 (token, action) for token, (pending_task, action) in engine.pending.items()
                 if pending_task == task_id
             ]
-            if not pending:
-                break
-            for token, action in pending:
-                typer.echo("Approval required for this exact action:")
-                typer.echo(json.dumps(action, indent=2))
-                if not typer.confirm("Allow this action?", default=False):
-                    engine.pending.pop(token, None)
-                    engine.store.delete_approval(token)
-                    engine.store.task_status(
-                        task_id, "failed", {"error": "User denied a required action."}
-                    )
-                    runner.runs.pop(task_id, None)
-                    engine.store.delete_agent_run(task_id)
-                    return
-                result = await asyncio.to_thread(engine.approve, token)
-                runner.add_approval_result(task_id, result)
+            if pending:
+                for token, action in pending:
+                    typer.echo("Approval required for this exact action:")
+                    typer.echo(json.dumps(action, indent=2))
+                    if not typer.confirm("Allow this action?", default=False):
+                        engine.deny(token)
+                        runner.runs.pop(task_id, None)
+                        engine.store.delete_agent_run(task_id)
+                        return
+                    result = await asyncio.to_thread(engine.approve, token)
+                    runner.add_approval_result(task_id, result)
+                continue
+            await runner.run(task_id)
 
     try:
         asyncio.run(execute())
