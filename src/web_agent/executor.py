@@ -78,11 +78,12 @@ def run_bounded(argv, cwd, env, timeout, output_limit):
 
 
 class Executor:
-    def __init__(self, workspace: Path, timeout=120, output_limit=20000):
+    def __init__(self, workspace: Path, timeout=600, output_limit=20000):
         self.workspace = workspace.expanduser().resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.timeout = timeout
         self.output_limit = output_limit
+        self.command_home = Path(os.getenv("WEB_AGENT_COMMAND_HOME", str(self.workspace))).expanduser()
 
     def path(self, value):
         if not isinstance(value, str) or not value:
@@ -156,7 +157,7 @@ class Executor:
             cwd = self.path(args.get("cwd", "."))
             timeout = min(max(int(args.get("timeout", self.timeout)), 1), self.timeout)
             env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                   "HOME": str(self.workspace), "LANG": "en_US.UTF-8", "CI": "1"}
+                   "HOME": str(self.command_home), "LANG": "en_US.UTF-8", "CI": "1"}
             result = run_bounded(argv, cwd, env, timeout, self.output_limit)
             result["stdout"] = redact(result["stdout"])
             result["stderr"] = redact(result["stderr"])
@@ -179,7 +180,7 @@ class Executor:
             raise ExecutionError("Commit message required.")
         result = run_bounded(["git", *argv], self.workspace,
                              {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                              "HOME": str(self.workspace), "LANG": "en_US.UTF-8", "CI": "1"},
+                              "HOME": str(self.command_home), "LANG": "en_US.UTF-8", "CI": "1"},
                              self.timeout, self.output_limit)
         result["argv"] = ["git", *argv]
         result["stdout"] = redact(result["stdout"])

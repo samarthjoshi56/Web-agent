@@ -18,7 +18,7 @@ WORKSPACE = Path(os.getenv("WEB_AGENT_WORKSPACE", Path.cwd()))
 store = Store(DATA / "web-agent.sqlite3")
 engine = Engine(WORKSPACE, store)
 agent_runner = AgentRunner(engine, store)
-app = FastAPI(title="Web-agent", version="0.2.0")
+app = FastAPI(title="Web-agent", version="0.3.0")
 
 
 class TaskRequest(BaseModel):
@@ -40,7 +40,7 @@ def health():
     return {
         "status": "ok",
         "workspace": str(engine.executor.workspace),
-        "version": "0.2.0",
+        "version": "0.3.0",
         "provider_configured": is_configured(),
     }
 
@@ -88,6 +88,45 @@ def start_agent(req: ChatRequest, background_tasks: BackgroundTasks):
     return {"task_id": task_id, "status": "queued", "mode": "autonomous"}
 
 
+@app.post("/api/resume/{task_id}")
+async def resume_agent(task_id: str):
+    if not is_configured():
+        raise HTTPException(status_code=503, detail="Configure a model provider before resuming.")
+    try:
+        agent_runner.resume(task_id)
+        pending = [
+            {"token": token, "action": action}
+            for token, (pending_task, action) in engine.pending.items()
+            if pending_task == task_id
+        ]
+        if pending:
+            return {
+                "task_id": task_id,
+                "status": "approval_required",
+                "pending_approvals": pending,
+                "message": "Approve or deny the saved actions before resuming the planner.",
+            }
+        await agent_runner.run(task_id)
+        task = store.get_task(task_id)
+        return {"task_id": task_id, "status": task["status"], "task": task}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/deny/{token}")
+def deny(token: str):
+    try:
+        result = engine.deny(token)
+        task_id = result["task_id"]
+        agent_runner.runs.pop(task_id, None)
+        store.delete_agent_run(task_id)
+        return result
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/approve/{token}")
 def approve(token: str, background_tasks: BackgroundTasks):
     try:
@@ -97,7 +136,12 @@ def approve(token: str, background_tasks: BackgroundTasks):
             task_id = pending[0]
             if task_id in agent_runner.runs:
                 agent_runner.add_approval_result(task_id, result)
-                background_tasks.add_task(agent_runner.run, task_id)
+                other_pending = any(
+                    pending_task == task_id
+                    for pending_task, _action in engine.pending.values()
+                )
+                if not other_pending:
+                    background_tasks.add_task(agent_runner.run, task_id)
         return result
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

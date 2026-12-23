@@ -16,7 +16,7 @@ def test_agent_runs_plan_execute_feedback_until_done(tmp_path, monkeypatch):
                 '{"id":"create_hello","type":"write_file","args":'
                 '{"path":"hello.py","content":"print(\\\"hello\\\")\\n"}}]}'
             )
-        return '{"done":true,"summary":"Created hello.py successfully."}'
+        return '{"done":true,"summary":"Created hello.py successfully.","evidence":["create_hello"]}'
 
     monkeypatch.setattr("web_agent.agent.plan", fake_plan)
     store = Store(tmp_path / "state.sqlite3")

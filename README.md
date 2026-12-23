@@ -14,7 +14,8 @@ The core runtime does not require a local model or an AI API key. An optional Op
 - Automatic, exact-approval, and denied policy outcomes.
 - Workspace boundary checks, Git metadata protection, credential-file read blocks, and heuristic output redaction.
 - SQLite task/action journal.
-- Optional OpenAI-compatible planner adapter.
+- Optional OpenAI-compatible planner adapter with autonomous plan/execute/feedback mode.
+- Direct CLI autonomous mode with approval prompts for terminal commands and other risky actions.
 - Pytest suite and GitHub Actions CI workflow.
 
 ## macOS setup
@@ -24,7 +25,7 @@ Requires Python 3.11 or newer. On macOS with Homebrew, use a working Homebrew Py
 ```bash
 git clone https://github.com/samarthjoshi56/Web-agent.git
 cd Web-agent
-git checkout docs/phase-0-architecture
+git checkout feature/full-commandline-agent
 
 # Select and verify the interpreter. This example uses Homebrew Python 3.13.
 PYTHON=/opt/homebrew/opt/python@3.13/bin/python3.13
@@ -50,13 +51,20 @@ If importing `pyexpat` fails or virtual-environment creation reports an `ensurep
 
 Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the directory that should be the execution workspace.
 
-To run a JSON plan from the CLI:
+To run an autonomous task directly from the CLI:
 
 ```bash
-web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace
+web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace
+web-agent tasks
+web-agent status TASK_ID
+web-agent resume TASK_ID --workspace ~/WebAgentWorkspace
 ```
 
-Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
+To run a manually prepared JSON plan, use `web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace`. Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
+
+## Autonomous CLI mode
+
+Configure an OpenAI-compatible model API using the environment variables below, then run `web-agent agent "your task"`. The agent plans, runs command-line tools, reads their output, and continues until it reports completion or reaches its iteration limit. It asks for approval before every terminal command.
 
 ## AI feedback cycle
 
@@ -72,6 +80,8 @@ Optional provider variables:
 - `WEB_AGENT_MODEL_BASE_URL`: OpenAI-compatible API base URL.
 - `WEB_AGENT_MODEL`: model identifier.
 - `WEB_AGENT_MODEL_API_KEY`: optional API key.
+- `WEB_AGENT_DATA_DIR`: optional directory for the shared CLI/dashboard SQLite database.
+- `WEB_AGENT_COMMAND_HOME`: optional home directory for terminal tools. Defaults to the selected workspace; set it to your normal home directory when authenticated local CLI tools need their existing configuration.
 
 The dashboard does not automate consumer AI websites. Provider support uses a documented HTTP API format. ChatGPT subscriptions do not automatically provide API access.
 
@@ -81,7 +91,7 @@ Each plan is a JSON object with `protocol_version: "1.0"`, a non-empty `task.goa
 
 Supported action types: `read_file`, `write_file`, `create_directory`, `move_path`, `delete_path`, `run_command`, `git_status`, `git_diff`, `git_branch_list`, `git_branch_create`, `git_add`, and `git_commit`.
 
-Terminal commands require an argv array. Shell strings are not accepted. Program execution requires approval.
+Terminal commands can use any installed executable, including absolute executable paths. Commands use argv arrays and run with shell execution disabled by default. If a task needs pipes or shell syntax, the agent can request an explicit command such as `bash -lc "..."`; that exact command still requires approval. All terminal commands require approval before execution. The agent can therefore use project-specific tools and command-line programs without a fixed executable allowlist. Use `web-agent tasks` to list tasks, `web-agent status TASK_ID` to inspect one, and `web-agent resume TASK_ID` to continue a saved task after reviewing its action history. Run IDs and pending approval requests are stored in SQLite. If a process stops during a command, check whether that command completed before you resume.
 
 ## Security and limitations
 
@@ -89,10 +99,10 @@ Terminal commands require an argv array. Shell strings are not accepted. Program
 - Direct access to Git metadata and common credential/private-key files is blocked.
 - Subprocesses use `shell=False` and a restricted environment.
 - Command output is bounded and common secret patterns are redacted.
-- Destructive file operations, overwrites, Git mutations, and program execution require exact approval.
+- Destructive file operations, overwrites, Git mutations, and all terminal commands require exact approval.
 - The dashboard is a single-user local interface. It has no authentication and must not be exposed to a network.
-- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Approval state is in memory. There is no rollback or crash recovery.
-- The AI feedback loop is explicit and user-mediated. It does not run unbounded autonomous iterations.
+- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Agent context and pending approvals are persisted in SQLite. A restart marks in-flight work as interrupted; resume is explicit because a command may have completed before the process stopped. Recovery does not guarantee exactly-once execution. There is no rollback.
+- Autonomous runs have a configurable iteration limit. The default is 20 planning iterations. Completion requires evidence IDs that refer to successful actions in the task journal. This checks traceability; it does not independently prove that the requested behavior is correct.
 
 ## Development
 
@@ -102,4 +112,4 @@ ruff check src tests
 pytest
 ```
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The implementation is on branch `docs/phase-0-architecture`; review the pull request before merging into `main`.
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for current limitations. The autonomous CLI work is on branch `feature/full-commandline-agent` and depends on `feature/autonomous-agent-loop`. Review PRs #2 and #3 before merging into `main`.

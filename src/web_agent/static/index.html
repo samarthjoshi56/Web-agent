@@ -30,6 +30,11 @@ async function watchTask(id) {
             const result = await api('/api/approve/' + action.result.approval_token, {});
             latestResult.approval_result = result;
             $('log').textContent = JSON.stringify(latestResult, null, 2);
+            setTimeout(() => watchTask(id), 600);
+            return;
+          } else {
+            await api('/api/deny/' + action.result.approval_token, {});
+            $('chatout').textContent = 'Action denied. The autonomous task was stopped.';
           }
         }
       }
