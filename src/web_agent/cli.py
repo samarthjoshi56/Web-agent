@@ -155,6 +155,34 @@ def resume(
 
 
 @app.command()
+def tasks():
+    """List recent tasks recorded by Web-agent."""
+    store = Store(Path.home() / ".web-agent" / "state.sqlite3")
+    typer.echo(json.dumps(store.list_tasks(), indent=2))
+
+
+@app.command()
+def status(
+    task_id: str = typer.Argument(..., help="Task ID to inspect."),
+):
+    """Show task status and its recorded action history."""
+    store = Store(Path.home() / ".web-agent" / "state.sqlite3")
+    task = store.get_task(task_id)
+    if task is None:
+        typer.echo(f"Task not found: {task_id}", err=True)
+        raise typer.Exit(2)
+    typer.echo(json.dumps({
+        "task": task,
+        "actions": store.get_actions(task_id),
+        "pending_approvals": [
+            {"token": token, "action": action}
+            for token, pending_task, action in store.list_approvals()
+            if pending_task == task_id
+        ],
+    }, indent=2))
+
+
+@app.command()
 def serve(host: str = "127.0.0.1", port: int = 8765):
     """Start the local dashboard."""
     if host not in {"127.0.0.1", "localhost"}:
