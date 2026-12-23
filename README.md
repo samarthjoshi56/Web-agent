@@ -99,8 +99,8 @@ Terminal commands can use any installed executable, including absolute executabl
 - Command output is bounded and common secret patterns are redacted.
 - Destructive file operations, overwrites, Git mutations, and all terminal commands require exact approval.
 - The dashboard is a single-user local interface. It has no authentication and must not be exposed to a network.
-- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Approval state is in memory. There is no rollback or crash recovery.
-- Autonomous runs have a configurable iteration limit. Active run state and pending approvals are still held in memory; a server restart interrupts them.
+- This is an initial implementation, not a production-hardened security boundary. Path checks do not yet eliminate concurrent symlink race conditions. Agent context and pending approvals are persisted in SQLite. A restart marks in-flight work as interrupted; resume is explicit because a command may have completed before the process stopped. Recovery does not guarantee exactly-once execution. There is no rollback.
+- Autonomous runs have a configurable iteration limit. The default is 20 planning iterations. Completion requires evidence IDs that refer to successful actions in the task journal. This checks traceability; it does not independently prove that the requested behavior is correct.
 
 ## Development
 
