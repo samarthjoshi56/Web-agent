@@ -72,3 +72,22 @@ def test_denied_action_is_recorded_and_token_invalidated(tmp_path):
     assert store.get_task("deny-once")["status"] == "failed"
     with pytest.raises(KeyError):
         engine.approve(token)
+
+
+def test_approval_tokens_are_scoped_to_each_task(tmp_path):
+    store = Store(tmp_path / "state.sqlite3")
+    engine = Engine(tmp_path / "workspace", store)
+    tokens = []
+    for task_id in ("task-one", "task-two"):
+        result = engine.submit({
+            "protocol_version": "1.0",
+            "task": {"goal": "run version", "id": task_id},
+            "actions": [{
+                "id": "version",
+                "type": "run_command",
+                "args": {"argv": ["python3", "--version"]},
+            }],
+        })
+        tokens.append(result["actions"][0]["approval_token"])
+    assert tokens[0] != tokens[1]
+    assert len(engine.pending) == 2
