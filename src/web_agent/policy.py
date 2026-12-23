@@ -37,6 +37,6 @@ def classify(action: dict[str, Any]) -> tuple[str, str]:
     return DENY, "Unsupported action type."
 
 
-def approval_token(action: dict[str, Any]) -> str:
-    payload = json.dumps(action, sort_keys=True, separators=(",", ":"))
+def approval_token(action: dict[str, Any], task_id: str | None = None) -> str:
+    payload = json.dumps({"task_id": task_id, "action": action}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()
