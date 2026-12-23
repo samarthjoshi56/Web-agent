@@ -103,6 +103,18 @@ async def resume_agent(task_id: str):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.post("/api/deny/{token}")
+def deny(token: str):
+    try:
+        result = engine.deny(token)
+        task_id = result["task_id"]
+        agent_runner.runs.pop(task_id, None)
+        store.delete_agent_run(task_id)
+        return result
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/approve/{token}")
 def approve(token: str, background_tasks: BackgroundTasks):
     try:
