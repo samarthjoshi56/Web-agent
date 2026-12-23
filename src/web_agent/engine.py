@@ -42,7 +42,7 @@ class Engine:
                             category, reason = APPROVAL, "The target file already exists and will be overwritten."
                     except Exception:
                         pass
-                token = approval_token(action)
+                token = approval_token(action, task_id)
                 if category == DENY:
                     item = {"id": aid, "status": "denied", "error": reason}
                 elif category == APPROVAL and token not in approvals:
