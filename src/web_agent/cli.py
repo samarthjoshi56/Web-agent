@@ -1,4 +1,5 @@
 import asyncio
+import os
 from pathlib import Path
 import json
 import typer
@@ -12,7 +13,7 @@ app = typer.Typer(no_args_is_help=True, help="Local-first coding agent runtime."
 
 
 def make_engine(workspace):
-    return Engine(workspace, Store(Path.home() / ".web-agent" / "state.sqlite3"))
+    data_dir = Path(os.getenv("WEB_AGENT_DATA_DIR", Path.home() / ".web-agent"))\n    return Engine(workspace, Store(data_dir / "web-agent.sqlite3"))
 
 
 @app.command()
@@ -156,7 +157,7 @@ def resume(
 @app.command()
 def tasks():
     """List recent tasks recorded by Web-agent."""
-    store = Store(Path.home() / ".web-agent" / "state.sqlite3")
+    store = Store(Path(os.getenv("WEB_AGENT_DATA_DIR", Path.home() / ".web-agent")) / "web-agent.sqlite3")
     typer.echo(json.dumps(store.list_tasks(), indent=2))
 
 
