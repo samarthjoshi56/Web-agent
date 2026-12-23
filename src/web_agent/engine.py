@@ -77,6 +77,22 @@ class Engine:
             return {"id": action["id"], "status": "failed",
                     "error": f"{type(exc).__name__}: {exc}"}
 
+    def deny(self, token):
+        with self.run_lock:
+            pending = self.pending.pop(token, None) or self.store.get_approval(token)
+            if pending is None:
+                raise KeyError("Approval token is invalid or already used.")
+            task_id, action = pending
+            self.store.delete_approval(token)
+            result = {
+                "id": action["id"],
+                "status": "denied",
+                "error": "User denied this exact action.",
+            }
+            self.store.action_status(task_id, action["id"], "denied", result)
+            self.store.task_status(task_id, "failed", result)
+            return {"task_id": task_id, **result}
+
     def approve(self, token):
         with self.run_lock:
             pending = self.pending.get(token) or self.store.get_approval(token)
