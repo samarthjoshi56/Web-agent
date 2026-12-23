@@ -44,12 +44,15 @@ class AgentRunner:
         if state is None:
             raise KeyError("No recoverable autonomous run exists for this task.")
         if task["status"] == "interrupted" and not state.get("recovery_note_added"):
+            action_history = self.store.get_actions(task_id)
             state["messages"].append({
                 "role": "user",
                 "content": "The agent process restarted. Inspect the saved action history and "
-                           "previous execution results. Do not repeat any action that may have "
-                           "already completed. If its outcome is uncertain, inspect the workspace "
-                           "first and verify the current state before planning more changes.",
+                           "previous execution results below. Do not repeat any action that may "
+                           "already have completed. If an action is still marked running, its "
+                           "outcome is uncertain: inspect the workspace and verify current state "
+                           "before planning more changes.\\nSAVED ACTION HISTORY:\\n"
+                           + json.dumps(action_history),
             })
             state["recovery_note_added"] = True
         self.runs[task_id] = state
