@@ -16,7 +16,7 @@ class AgentRunner:
             task = self.store.get_task(task_id)
             if task and task["status"] not in {"completed", "failed", "cancelled"}:
                 self.runs[task_id] = state
-                if task["status"] in {"planning", "running"}:
+                if task["status"] in {"planning", "running", "agent_step_completed"}:
                     self.store.task_status(
                         task_id, "interrupted",
                         {"message": "Process restarted. Review the action history before resuming.",
@@ -107,8 +107,8 @@ class AgentRunner:
                 state["seen_action_ids"].update(action["id"] for action in task["actions"])
                 task["task"]["id"] = task_id
                 self.store.task_status(task_id, "running")
-                result = await asyncio.to_thread(self.engine.submit, task)
-                state["last_execution_succeeded"] = (
+                result = await asyncio.to_thread(self.engine.submit, task, None, True)
+                self.store.task_status(task_id, "agent_running", result)\n                state["last_execution_succeeded"] = (
                     result["status"] == "completed"
                     and any(item["status"] == "succeeded" for item in result["actions"])
                 )
