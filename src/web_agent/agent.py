@@ -16,7 +16,7 @@ class AgentRunner:
             task = self.store.get_task(task_id)
             if task and task["status"] not in {"completed", "failed", "cancelled"}:
                 self.runs[task_id] = state
-                if task["status"] in {"planning", "running", "agent_step_completed", "agent_running"}:
+                if task["status"] in {"planning", "running", "agent_step_completed", "agent_running", "awaiting_ai"}:
                     self.store.task_status(
                         task_id, "interrupted",
                         {"message": "Process restarted. Review the action history before resuming.",
