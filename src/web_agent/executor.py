@@ -78,7 +78,7 @@ def run_bounded(argv, cwd, env, timeout, output_limit):
 
 
 class Executor:
-    def __init__(self, workspace: Path, timeout=120, output_limit=20000):
+    def __init__(self, workspace: Path, timeout=600, output_limit=20000):
         self.workspace = workspace.expanduser().resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.timeout = timeout
