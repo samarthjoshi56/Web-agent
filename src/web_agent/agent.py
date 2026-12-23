@@ -64,6 +64,7 @@ class AgentRunner:
                 "content": "Approved action execution result. Continue the same task.\\n"
                            + json.dumps(result),
             })
+            run["last_execution_succeeded"] = result.get("status") == "succeeded"
             self.store.save_agent_run(task_id, run)
 
     async def run(self, task_id):
