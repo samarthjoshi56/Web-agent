@@ -112,6 +112,8 @@ class AgentRunner:
                     )
                 state["seen_action_ids"].update(action["id"] for action in task["actions"])
                 task["task"]["id"] = task_id
+                state["messages"].append({"role": "assistant", "content": raw})
+                self.store.save_agent_run(task_id, state)
                 self.store.task_status(task_id, "running")
                 result = await asyncio.to_thread(self.engine.submit, task, None, True)
                 self.store.task_status(task_id, "agent_running", result)
@@ -119,7 +121,6 @@ class AgentRunner:
                     item["id"] for item in result["actions"]
                     if item["status"] == "succeeded"
                 )
-                state["messages"].append({"role": "assistant", "content": raw})
                 state["messages"].append({
                     "role": "user",
                     "content": "Execution result. Continue from this exact state. "
