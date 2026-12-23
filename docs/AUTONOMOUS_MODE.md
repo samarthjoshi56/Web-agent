@@ -40,7 +40,7 @@ You can run the autonomous agent without opening the dashboard:
 web-agent agent "Inspect the project, run tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace
 ```
 
-The agent can call installed command-line tools. Commands use argument arrays and run with shell execution disabled. Every terminal command requires approval for its exact arguments. This includes package installation, network tools, build tools, Git changes, and custom executables. The CLI displays the command and asks before it runs. Use `--max-steps` to change the planning iteration limit.
+The agent can call installed command-line tools. Commands use argument arrays and run with shell execution disabled. Every terminal command requires approval for its exact arguments. This includes package installation, network tools, build tools, Git changes, and custom executables. The CLI displays the command and asks before it runs. Use `--max-steps` to change the planning iteration limit. Terminal commands use the workspace as `HOME` by default. Set `WEB_AGENT_COMMAND_HOME="$HOME"` before starting Web-agent when local tools such as `gh`, Docker, or cloud CLIs must use credentials and configuration from your normal home directory. Commands still require exact approval.
 
 ## Resume after interruption
 
