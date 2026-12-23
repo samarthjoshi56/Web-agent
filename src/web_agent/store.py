@@ -18,6 +18,14 @@ class Store:
                 task_id TEXT NOT NULL, action_id TEXT NOT NULL, status TEXT NOT NULL,
                 result_json TEXT, PRIMARY KEY(task_id, action_id)
             );
+            CREATE TABLE IF NOT EXISTS agent_runs(
+                task_id TEXT PRIMARY KEY, state_json TEXT NOT NULL,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS pending_approvals(
+                token TEXT PRIMARY KEY, task_id TEXT NOT NULL, action_json TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
             """)
 
     @contextmanager
@@ -59,6 +67,71 @@ class Store:
                    status=excluded.status,result_json=excluded.result_json""",
                 (task_id, action_id, status, json.dumps(result) if result is not None else None),
             )
+
+    def save_agent_run(self, task_id, state):
+        serializable = dict(state)
+        serializable["seen_action_ids"] = sorted(state.get("seen_action_ids", set()))
+        with self.connect() as db:
+            db.execute(
+                """INSERT INTO agent_runs(task_id,state_json,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)
+                   ON CONFLICT(task_id) DO UPDATE SET
+                   state_json=excluded.state_json,updated_at=CURRENT_TIMESTAMP""",
+                (task_id, json.dumps(serializable)),
+            )
+
+    def get_agent_run(self, task_id):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT state_json FROM agent_runs WHERE task_id=?", (task_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        state = json.loads(row["state_json"])
+        state["seen_action_ids"] = set(state.get("seen_action_ids", []))
+        return state
+
+    def list_agent_runs(self):
+        with self.connect() as db:
+            rows = db.execute("SELECT task_id,state_json FROM agent_runs").fetchall()
+        result = []
+        for row in rows:
+            state = json.loads(row["state_json"])
+            state["seen_action_ids"] = set(state.get("seen_action_ids", []))
+            result.append((row["task_id"], state))
+        return result
+
+    def delete_agent_run(self, task_id):
+        with self.connect() as db:
+            db.execute("DELETE FROM agent_runs WHERE task_id=?", (task_id,))
+
+    def save_approval(self, token, task_id, action):
+        with self.connect() as db:
+            db.execute(
+                """INSERT OR REPLACE INTO pending_approvals(token,task_id,action_json)
+                   VALUES(?,?,?)""",
+                (token, task_id, json.dumps(action)),
+            )
+
+    def list_approvals(self):
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT token,task_id,action_json FROM pending_approvals"
+            ).fetchall()
+        return [
+            (row["token"], row["task_id"], json.loads(row["action_json"]))
+            for row in rows
+        ]
+
+    def get_approval(self, token):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT task_id,action_json FROM pending_approvals WHERE token=?", (token,)
+            ).fetchone()
+        return None if row is None else (row["task_id"], json.loads(row["action_json"]))
+
+    def delete_approval(self, token):
+        with self.connect() as db:
+            db.execute("DELETE FROM pending_approvals WHERE token=?", (token,))
 
     def list_tasks(self):
         with self.connect() as db:
