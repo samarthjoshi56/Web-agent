@@ -1,5 +1,6 @@
 import threading
 import uuid
+
 from .executor import Executor
 from .policy import APPROVAL, DENY, approval_token, classify
 from .protocol import parse_task
@@ -9,7 +10,10 @@ class Engine:
     def __init__(self, workspace, store):
         self.executor = Executor(workspace)
         self.store = store
-        self.pending = {}
+        self.pending = {
+            token: (task_id, action)
+            for token, task_id, action in self.store.list_approvals()
+        }
         self.run_lock = threading.Lock()
 
     def submit(self, raw, approvals=None):
@@ -45,6 +49,7 @@ class Engine:
                     item = {"id": aid, "status": "approval_required", "reason": reason,
                             "approval_token": token, "action": action}
                     self.pending[token] = (task_id, action)
+                    self.store.save_approval(token, task_id, action)
                 else:
                     item = self._execute(action)
             completed[aid] = item
@@ -74,12 +79,14 @@ class Engine:
 
     def approve(self, token):
         with self.run_lock:
-            pending = self.pending.pop(token, None)
+            pending = self.pending.get(token) or self.store.get_approval(token)
             if pending is None:
                 raise KeyError("Approval token is invalid or already used.")
             task_id, action = pending
             result = self._execute(action)
             self.store.action_status(task_id, action["id"], result["status"], result)
             self.store.task_status(task_id, "awaiting_ai", result)
+            self.pending.pop(token, None)
+            self.store.delete_approval(token)
             return {"task_id": task_id, **result,
                     "feedback": "Send this approved action result to the AI planner. Continue with dependent actions only after checking this result."}
