@@ -71,3 +71,17 @@ def test_command_timeout(tmp_path):
                            "args": {"argv": ["python3", "-c", "import time; time.sleep(3)"]}})
     assert result["timed_out"] is True
     assert result["exit_code"] != 0
+
+
+def test_command_home_can_be_configured(tmp_path, monkeypatch):
+    command_home = tmp_path / "command-home"
+    monkeypatch.setenv("WEB_AGENT_COMMAND_HOME", str(command_home))
+    executor = Executor(tmp_path / "workspace")
+    result = executor.run({
+        "type": "run_command",
+        "args": {
+            "argv": ["python3", "-c", "import os; print(os.environ['HOME'])"]
+        },
+    })
+    assert result["exit_code"] == 0
+    assert result["stdout"].strip() == str(command_home)
