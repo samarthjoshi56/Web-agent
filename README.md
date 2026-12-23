@@ -79,7 +79,9 @@ Optional provider variables:
 
 - `WEB_AGENT_MODEL_BASE_URL`: OpenAI-compatible API base URL.
 - `WEB_AGENT_MODEL`: model identifier.
-- `WEB_AGENT_MODEL_API_KEY`: optional API key.\n- `WEB_AGENT_DATA_DIR`: optional directory for the shared CLI/dashboard SQLite database.\n- `WEB_AGENT_COMMAND_HOME`: optional home directory for terminal tools. Defaults to the selected workspace; set it to your normal home directory when authenticated local CLI tools need their existing configuration.
+- `WEB_AGENT_MODEL_API_KEY`: optional API key.
+- `WEB_AGENT_DATA_DIR`: optional directory for the shared CLI/dashboard SQLite database.
+- `WEB_AGENT_COMMAND_HOME`: optional home directory for terminal tools. Defaults to the selected workspace; set it to your normal home directory when authenticated local CLI tools need their existing configuration.
 
 The dashboard does not automate consumer AI websites. Provider support uses a documented HTTP API format. ChatGPT subscriptions do not automatically provide API access.
 
