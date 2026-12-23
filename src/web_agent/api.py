@@ -88,6 +88,21 @@ def start_agent(req: ChatRequest, background_tasks: BackgroundTasks):
     return {"task_id": task_id, "status": "queued", "mode": "autonomous"}
 
 
+@app.post("/api/resume/{task_id}")
+async def resume_agent(task_id: str):
+    if not is_configured():
+        raise HTTPException(status_code=503, detail="Configure a model provider before resuming.")
+    try:
+        agent_runner.resume(task_id)
+        await agent_runner.run(task_id)
+        task = store.get_task(task_id)
+        return {"task_id": task_id, "status": task["status"], "task": task}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/api/approve/{token}")
 def approve(token: str, background_tasks: BackgroundTasks):
     try:
