@@ -16,7 +16,7 @@ def test_agent_recovers_pending_approval_after_restart(tmp_path, monkeypatch):
                 '{"id":"run_check","type":"run_command","args":'
                 '{"argv":["python3","-c","print(\\\"verified\\\")"]}}]}'
             )
-        return '{"done":true,"summary":"Command completed and output was checked."}'
+        return '{"done":true,"summary":"Command completed and output was checked.","evidence":["run_check"]}'
 
     monkeypatch.setattr("web_agent.agent.plan", fake_plan)
     db_path = tmp_path / "state.sqlite3"
