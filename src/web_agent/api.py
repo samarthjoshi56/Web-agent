@@ -18,7 +18,7 @@ WORKSPACE = Path(os.getenv("WEB_AGENT_WORKSPACE", Path.cwd()))
 store = Store(DATA / "web-agent.sqlite3")
 engine = Engine(WORKSPACE, store)
 agent_runner = AgentRunner(engine, store)
-app = FastAPI(title="Web-agent", version="0.2.0")
+app = FastAPI(title="Web-agent", version="0.3.0")
 
 
 class TaskRequest(BaseModel):
@@ -40,7 +40,7 @@ def health():
     return {
         "status": "ok",
         "workspace": str(engine.executor.workspace),
-        "version": "0.2.0",
+        "version": "0.3.0",
         "provider_configured": is_configured(),
     }
 
