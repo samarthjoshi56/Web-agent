@@ -106,6 +106,59 @@ def agent(
 
 
 @app.command()
+def resume(
+    task_id: str = typer.Argument(..., help="ID of an interrupted or approval-paused task."),
+    workspace: Path = typer.Option(Path.cwd(), "--workspace", "-w"),
+    max_steps: int = typer.Option(20, "--max-steps", min=1, max=100),
+):
+    """Resume a saved autonomous task after reviewing its action history."""
+    engine = make_engine(workspace)
+    runner = AgentRunner(engine, engine.store, max_steps=max_steps)
+    try:
+        runner.resume(task_id)
+    except (KeyError, ValueError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from exc
+
+    async def execute():
+        while task_id in runner.runs:
+            await runner.run(task_id)
+            pending = [
+                (token, action) for token, (pending_task, action) in engine.pending.items()
+                if pending_task == task_id
+            ]
+            if not pending:
+                break
+            for token, action in pending:
+                typer.echo("Approval required for this exact action:")
+                typer.echo(json.dumps(action, indent=2))
+                if not typer.confirm("Allow this action?", default=False):
+                    engine.pending.pop(token, None)
+                    engine.store.delete_approval(token)
+                    engine.store.task_status(
+                        task_id, "failed", {"error": "User denied a required action."}
+                    )
+                    runner.runs.pop(task_id, None)
+                    engine.store.delete_agent_run(task_id)
+                    return
+                result = await asyncio.to_thread(engine.approve, token)
+                runner.add_approval_result(task_id, result)
+
+    try:
+        asyncio.run(execute())
+    except KeyboardInterrupt:
+        engine.store.task_status(task_id, "interrupted", {"error": "Stopped by user."})
+        typer.echo("Agent interrupted.")
+        raise typer.Exit(130)
+    typer.echo(json.dumps({
+        "task": engine.store.get_task(task_id),
+        "actions": engine.store.get_actions(task_id),
+    }, indent=2))
+    if engine.store.get_task(task_id)["status"] != "completed":
+        raise typer.Exit(1)
+
+
+@app.command()
 def serve(host: str = "127.0.0.1", port: int = 8765):
     """Start the local dashboard."""
     if host not in {"127.0.0.1", "localhost"}:
