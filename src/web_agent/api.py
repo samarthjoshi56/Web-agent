@@ -94,6 +94,18 @@ async def resume_agent(task_id: str):
         raise HTTPException(status_code=503, detail="Configure a model provider before resuming.")
     try:
         agent_runner.resume(task_id)
+        pending = [
+            {"token": token, "action": action}
+            for token, (pending_task, action) in engine.pending.items()
+            if pending_task == task_id
+        ]
+        if pending:
+            return {
+                "task_id": task_id,
+                "status": "approval_required",
+                "pending_approvals": pending,
+                "message": "Approve or deny the saved actions before resuming the planner.",
+            }
         await agent_runner.run(task_id)
         task = store.get_task(task_id)
         return {"task_id": task_id, "status": task["status"], "task": task}
