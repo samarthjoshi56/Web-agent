@@ -108,7 +108,8 @@ class AgentRunner:
                 task["task"]["id"] = task_id
                 self.store.task_status(task_id, "running")
                 result = await asyncio.to_thread(self.engine.submit, task, None, True)
-                self.store.task_status(task_id, "agent_running", result)\n                state["last_execution_succeeded"] = (
+                self.store.task_status(task_id, "agent_running", result)
+                state["last_execution_succeeded"] = (
                     result["status"] == "completed"
                     and any(item["status"] == "succeeded" for item in result["actions"])
                 )
