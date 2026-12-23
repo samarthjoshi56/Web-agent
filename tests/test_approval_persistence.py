@@ -50,3 +50,25 @@ def test_denied_approval_is_not_reusable(tmp_path):
     store.delete_approval(token)
     with pytest.raises(KeyError):
         engine.approve(token)
+
+
+def test_denied_action_is_recorded_and_token_invalidated(tmp_path):
+    db_path = tmp_path / "state.sqlite3"
+    store = Store(db_path)
+    engine = Engine(tmp_path / "workspace", store)
+    task = {
+        "protocol_version": "1.0",
+        "task": {"goal": "run a command", "id": "deny-once"},
+        "actions": [{
+            "id": "version",
+            "type": "run_command",
+            "args": {"argv": ["python3", "--version"]},
+        }],
+    }
+    result = engine.submit(task)
+    token = result["actions"][0]["approval_token"]
+    denied = engine.deny(token)
+    assert denied["status"] == "denied"
+    assert store.get_task("deny-once")["status"] == "failed"
+    with pytest.raises(KeyError):
+        engine.approve(token)
