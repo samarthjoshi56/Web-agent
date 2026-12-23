@@ -37,22 +37,22 @@ class AgentRunner:
         return task_id
 
     def resume(self, task_id):
-        if task_id in self.runs:
-            return self.runs[task_id]
-        state = self.store.get_agent_run(task_id)
-        if state is None:
-            raise KeyError("No recoverable autonomous run exists for this task.")
         task = self.store.get_task(task_id)
         if task is None or task["status"] in {"completed", "failed", "cancelled"}:
             raise ValueError("This task is not resumable.")
+        state = self.runs.get(task_id) or self.store.get_agent_run(task_id)
+        if state is None:
+            raise KeyError("No recoverable autonomous run exists for this task.")
+        if task["status"] == "interrupted" and not state.get("recovery_note_added"):
+            state["messages"].append({
+                "role": "user",
+                "content": "The agent process restarted. Inspect the saved action history and "
+                           "previous execution results. Do not repeat any action that may have "
+                           "already completed. If its outcome is uncertain, inspect the workspace "
+                           "first and verify the current state before planning more changes.",
+            })
+            state["recovery_note_added"] = True
         self.runs[task_id] = state
-        state["messages"].append({
-            "role": "user",
-            "content": "The agent process restarted. Inspect the saved action history and "
-                       "previous execution results. Do not repeat any action that may have "
-                       "already completed. If its outcome is uncertain, inspect the workspace "
-                       "first and verify the current state before planning more changes.",
-        })
         self.store.save_agent_run(task_id, state)
         return state
 
