@@ -54,7 +54,7 @@ Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the
 To run an autonomous task directly from the CLI:
 
 ```bash
-web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace
+web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace\nweb-agent tasks\nweb-agent status TASK_ID\nweb-agent resume TASK_ID --workspace ~/WebAgentWorkspace
 ```
 
 To run a manually prepared JSON plan, use `web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace`. Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
@@ -86,7 +86,7 @@ Each plan is a JSON object with `protocol_version: "1.0"`, a non-empty `task.goa
 
 Supported action types: `read_file`, `write_file`, `create_directory`, `move_path`, `delete_path`, `run_command`, `git_status`, `git_diff`, `git_branch_list`, `git_branch_create`, `git_add`, and `git_commit`.
 
-Terminal commands can use any installed executable, including absolute executable paths. Commands use argv arrays and run with shell execution disabled. All terminal commands require approval for the exact command before execution. The agent can therefore use project-specific tools and command-line programs without a fixed executable allowlist. Run `web-agent resume TASK_ID` to continue a saved task after reviewing its action history. Run IDs and pending approval requests are stored in SQLite. If a process stops during a command, check whether that command completed before you resume.
+Terminal commands can use any installed executable, including absolute executable paths. Commands use argv arrays and run with shell execution disabled. All terminal commands require approval for the exact command before execution. The agent can therefore use project-specific tools and command-line programs without a fixed executable allowlist. Use `web-agent tasks` to list tasks, `web-agent status TASK_ID` to inspect one, and `web-agent resume TASK_ID` to continue a saved task after reviewing its action history. Run IDs and pending approval requests are stored in SQLite. If a process stops during a command, check whether that command completed before you resume.
 
 ## Security and limitations
 
