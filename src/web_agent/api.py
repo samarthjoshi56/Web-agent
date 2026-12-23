@@ -136,7 +136,12 @@ def approve(token: str, background_tasks: BackgroundTasks):
             task_id = pending[0]
             if task_id in agent_runner.runs:
                 agent_runner.add_approval_result(task_id, result)
-                background_tasks.add_task(agent_runner.run, task_id)
+                other_pending = any(
+                    pending_task == task_id
+                    for pending_task, _action in engine.pending.values()
+                )
+                if not other_pending:
+                    background_tasks.add_task(agent_runner.run, task_id)
         return result
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
