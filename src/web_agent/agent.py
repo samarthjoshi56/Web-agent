@@ -12,17 +12,49 @@ class AgentRunner:
         self.store = store
         self.max_steps = max_steps
         self.runs = {}
+        for task_id, state in self.store.list_agent_runs():
+            task = self.store.get_task(task_id)
+            if task and task["status"] not in {"completed", "failed", "cancelled"}:
+                self.runs[task_id] = state
+                if task["status"] in {"planning", "running"}:
+                    self.store.task_status(
+                        task_id, "interrupted",
+                        {"message": "Process restarted. Review the action history before resuming.",
+                         "safe_resume": "Only resume after checking whether the last running command completed."},
+                    )
 
     def prepare(self, goal):
         task_id = str(uuid.uuid4())
         self.store.create_task(task_id, goal)
-        self.runs[task_id] = {
+        state = {
             "goal": goal,
             "messages": [{"role": "user", "content": goal}],
             "step": 0,
             "seen_action_ids": set(),
         }
+        self.runs[task_id] = state
+        self.store.save_agent_run(task_id, state)
         return task_id
+
+    def resume(self, task_id):
+        if task_id in self.runs:
+            return self.runs[task_id]
+        state = self.store.get_agent_run(task_id)
+        if state is None:
+            raise KeyError("No recoverable autonomous run exists for this task.")
+        task = self.store.get_task(task_id)
+        if task is None or task["status"] in {"completed", "failed", "cancelled"}:
+            raise ValueError("This task is not resumable.")
+        self.runs[task_id] = state
+        state["messages"].append({
+            "role": "user",
+            "content": "The agent process restarted. Inspect the saved action history and "
+                       "previous execution results. Do not repeat any action that may have "
+                       "already completed. If its outcome is uncertain, inspect the workspace "
+                       "first and verify the current state before planning more changes.",
+        })
+        self.store.save_agent_run(task_id, state)
+        return state
 
     def add_approval_result(self, task_id, result):
         run = self.runs.get(task_id)
@@ -32,6 +64,7 @@ class AgentRunner:
                 "content": "Approved action execution result. Continue the same task.\\n"
                            + json.dumps(result),
             })
+            self.store.save_agent_run(task_id, run)
 
     async def run(self, task_id):
         state = self.runs.get(task_id)
@@ -39,15 +72,22 @@ class AgentRunner:
             return
         try:
             while state["step"] < self.max_steps:
+                self.store.save_agent_run(task_id, state)
                 self.store.task_status(task_id, "planning")
                 raw = await plan(state["messages"])
                 response = json.loads(raw)
                 if isinstance(response, dict) and response.get("done") is True:
+                    if not state.get("last_execution_succeeded", False):
+                        raise ValueError(
+                            "Planner reported completion without a successful execution "
+                            "result in this run. Verify the workspace and provide evidence."
+                        )
                     summary = response.get("summary", "Task completed.")
                     self.store.task_status(
                         task_id, "completed",
                         {"summary": summary, "iterations": state["step"]},
                     )
+                    self.store.delete_agent_run(task_id)
                     self.runs.pop(task_id, None)
                     return
 
@@ -64,6 +104,10 @@ class AgentRunner:
                 task["task"]["id"] = task_id
                 self.store.task_status(task_id, "running")
                 result = await asyncio.to_thread(self.engine.submit, task)
+                state["last_execution_succeeded"] = (
+                    result["status"] == "completed"
+                    and any(item["status"] == "succeeded" for item in result["actions"])
+                )
                 state["messages"].append({"role": "assistant", "content": raw})
                 state["messages"].append({
                     "role": "user",
@@ -72,6 +116,7 @@ class AgentRunner:
                                + json.dumps(result),
                 })
                 state["step"] += 1
+                self.store.save_agent_run(task_id, state)
                 if result["status"] == "approval_required":
                     self.store.task_status(task_id, "approval_required", result)
                     return
@@ -81,10 +126,12 @@ class AgentRunner:
                 {"error": f"Stopped after {self.max_steps} planning iterations.",
                  "reason": "Iteration limit reached. Review the task before restarting."},
             )
+            self.store.delete_agent_run(task_id)
             self.runs.pop(task_id, None)
         except Exception as exc:
             self.store.task_status(
                 task_id, "failed",
                 {"error": f"{type(exc).__name__}: {exc}"},
             )
+            self.store.delete_agent_run(task_id)
             self.runs.pop(task_id, None)
