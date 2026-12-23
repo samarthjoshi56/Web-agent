@@ -30,7 +30,8 @@ class AgentRunner:
             "goal": goal,
             "messages": [{"role": "user", "content": goal}],
             "step": 0,
-            "seen_action_ids": set(),\n            "successful_action_ids": [],
+            "seen_action_ids": set(),
+            "successful_action_ids": [],
         }
         self.runs[task_id] = state
         self.store.save_agent_run(task_id, state)
