@@ -54,7 +54,10 @@ Open http://127.0.0.1:8765. The server binds to loopback only. Start it from the
 To run an autonomous task directly from the CLI:
 
 ```bash
-web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace\nweb-agent tasks\nweb-agent status TASK_ID\nweb-agent resume TASK_ID --workspace ~/WebAgentWorkspace
+web-agent agent "Inspect the project, run its tests, fix failures, and verify the result." --workspace ~/WebAgentWorkspace
+web-agent tasks
+web-agent status TASK_ID
+web-agent resume TASK_ID --workspace ~/WebAgentWorkspace
 ```
 
 To run a manually prepared JSON plan, use `web-agent run /path/to/task.json --workspace ~/WebAgentWorkspace`. Risky actions require an exact confirmation in the CLI or dashboard. Example: [examples/hello-world.json](examples/hello-world.json).
