@@ -167,7 +167,7 @@ def status(
     task_id: str = typer.Argument(..., help="Task ID to inspect."),
 ):
     """Show task status and its recorded action history."""
-    store = Store(Path.home() / ".web-agent" / "state.sqlite3")
+    store = Store(Path(os.getenv("WEB_AGENT_DATA_DIR", Path.home() / ".web-agent")) / "web-agent.sqlite3")
     task = store.get_task(task_id)
     if task is None:
         typer.echo(f"Task not found: {task_id}", err=True)
