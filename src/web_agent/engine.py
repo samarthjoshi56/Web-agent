@@ -100,10 +100,14 @@ class Engine:
             if pending is None:
                 raise KeyError("Approval token is invalid or already used.")
             task_id, action = pending
+            # Consume the approval before execution so a process crash cannot replay it.
+            self.pending.pop(token, None)
+            self.store.delete_approval(token)
+            self.store.action_status(
+                task_id, action["id"], "running", {"type": action["type"], "approved": True}
+            )
             result = self._execute(action)
             self.store.action_status(task_id, action["id"], result["status"], result)
             self.store.task_status(task_id, "awaiting_ai", result)
-            self.pending.pop(token, None)
-            self.store.delete_approval(token)
             return {"task_id": task_id, **result,
                     "feedback": "Send this approved action result to the AI planner. Continue with dependent actions only after checking this result."}
