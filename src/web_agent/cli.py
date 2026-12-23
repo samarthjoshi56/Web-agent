@@ -38,6 +38,7 @@ def run(plan_file: Path, workspace: Path = typer.Option(Path.cwd(), "--workspace
                     typer.echo(json.dumps(approved, indent=2))
                     approval_failed |= approved["status"] != "succeeded"
                 else:
+                    engine.deny(action["approval_token"])
                     typer.echo("Action not approved.")
                     approval_failed = True
         blocked = any(a["status"] in {"blocked", "failed", "denied"} for a in result["actions"])
@@ -80,11 +81,9 @@ def agent(
                 typer.echo("Approval required for this exact terminal or filesystem action:")
                 typer.echo(json.dumps(action, indent=2))
                 if not typer.confirm("Allow this action?", default=False):
-                    engine.pending.pop(token, None)
-                    engine.store.task_status(
-                        task_id, "failed", {"error": "User denied a required action."}
-                    )
+                    engine.deny(token)
                     runner.runs.pop(task_id, None)
+                    engine.store.delete_agent_run(task_id)
                     return
                 result = await asyncio.to_thread(engine.approve, token)
                 runner.add_approval_result(task_id, result)
