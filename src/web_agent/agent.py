@@ -30,7 +30,7 @@ class AgentRunner:
             "goal": goal,
             "messages": [{"role": "user", "content": goal}],
             "step": 0,
-            "seen_action_ids": set(),
+            "seen_action_ids": set(),\n            "successful_action_ids": [],
         }
         self.runs[task_id] = state
         self.store.save_agent_run(task_id, state)
@@ -67,7 +67,8 @@ class AgentRunner:
                 "content": "Approved action execution result. Continue the same task.\\n"
                            + json.dumps(result),
             })
-            run["last_execution_succeeded"] = result.get("status") == "succeeded"
+            if result.get("status") == "succeeded":
+                run.setdefault("successful_action_ids", []).append(result["id"])
             self.store.save_agent_run(task_id, run)
 
     async def run(self, task_id):
@@ -81,10 +82,14 @@ class AgentRunner:
                 raw = await plan(state["messages"])
                 response = json.loads(raw)
                 if isinstance(response, dict) and response.get("done") is True:
-                    if not state.get("last_execution_succeeded", False):
+                    evidence = response.get("evidence")
+                    successful = set(state.get("successful_action_ids", []))
+                    if (not isinstance(evidence, list) or not evidence
+                            or not all(isinstance(item, str) for item in evidence)
+                            or not set(evidence).issubset(successful)):
                         raise ValueError(
-                            "Planner reported completion without a successful execution "
-                            "result in this run. Verify the workspace and provide evidence."
+                            "Completion requires evidence that references successful action IDs "
+                            "from this task. Inspect and verify the workspace before completing."
                         )
                     summary = response.get("summary", "Task completed.")
                     self.store.task_status(
@@ -109,9 +114,9 @@ class AgentRunner:
                 self.store.task_status(task_id, "running")
                 result = await asyncio.to_thread(self.engine.submit, task, None, True)
                 self.store.task_status(task_id, "agent_running", result)
-                state["last_execution_succeeded"] = (
-                    result["status"] == "completed"
-                    and any(item["status"] == "succeeded" for item in result["actions"])
+                state.setdefault("successful_action_ids", []).extend(
+                    item["id"] for item in result["actions"]
+                    if item["status"] == "succeeded"
                 )
                 state["messages"].append({"role": "assistant", "content": raw})
                 state["messages"].append({
