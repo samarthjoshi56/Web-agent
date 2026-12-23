@@ -16,11 +16,11 @@ class Engine:
         }
         self.run_lock = threading.Lock()
 
-    def submit(self, raw, approvals=None):
+    def submit(self, raw, approvals=None, agent_mode=False):
         with self.run_lock:
-            return self._submit_locked(raw, approvals)
+            return self._submit_locked(raw, approvals, agent_mode)
 
-    def _submit_locked(self, raw, approvals=None):
+    def _submit_locked(self, raw, approvals=None, agent_mode=False):
         task = parse_task(raw)
         task_id = task.get("task", {}).get("id") or str(uuid.uuid4())
         self.store.create_task(task_id, task["task"]["goal"])
@@ -61,7 +61,8 @@ class Engine:
         response = {"protocol_version": "1.0", "task_id": task_id,
                     "goal": task["task"]["goal"], "status": status, "actions": results,
                     "feedback": "Return this result to the AI planner. Continue from failed, blocked, or approved actions. Never repeat completed side effects."}
-        self.store.task_status(task_id, status, response)
+        persisted_status = "agent_step_completed" if agent_mode and status == "completed" else status
+        self.store.task_status(task_id, persisted_status, response)
         return response
 
     def _execute(self, action):
